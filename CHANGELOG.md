@@ -1,6 +1,6 @@
 # Changelog
 
-## vTBD
+## v3.28.4
 - [BP-1960](https://movai.atlassian.net/browse/BP-1960): Add timezone offset to alert timestamps.
 
 ## v3.28.3
