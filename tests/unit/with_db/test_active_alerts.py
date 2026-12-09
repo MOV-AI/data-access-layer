@@ -1,6 +1,7 @@
 from datetime import datetime
 import pytest
 
+from movai_core_shared.common.time import get_current_time_with_timezone
 from movai_core_shared.messages.alert_data import AlertActivationData
 from dal.scopes.alert import Alert
 from dal.scopes.robot import Robot
@@ -19,7 +20,7 @@ class TestRobotActiveAlerts:
         alert_id = "alert_001"
         robot.add_active_alert(
             alert_id,
-            AlertActivationData(args="{}", activation_date=datetime.now().isoformat()),
+            AlertActivationData(args="{}", activation_date=get_current_time_with_timezone()),
         )
 
         assert "ActiveAlerts" in robot.fleet.__dict__
@@ -31,7 +32,8 @@ class TestRobotActiveAlerts:
 
         # Try adding the same alert again
         robot.add_active_alert(
-            alert_id, AlertActivationData(args="{}", activation_date=datetime.now().isoformat())
+            alert_id,
+            AlertActivationData(args="{}", activation_date=get_current_time_with_timezone()),
         )
         # should not duplicate
         assert alert_id in robot._get_active_alerts()
@@ -44,10 +46,12 @@ class TestRobotActiveAlerts:
 
         # Add multiple alerts and clear all
         robot.add_active_alert(
-            "a1", AlertActivationData(args="{}", activation_date=datetime.now().isoformat())
+            "a1",
+            AlertActivationData(args="{}", activation_date=get_current_time_with_timezone()),
         )
         robot.add_active_alert(
-            "a2", AlertActivationData(args="{}", activation_date=datetime.now().isoformat())
+            "a2",
+            AlertActivationData(args="{}", activation_date=get_current_time_with_timezone()),
         )
         assert set(robot._get_active_alerts()) == {"a1", "a2"}
         assert len(robot.fleet.ActiveAlerts) == 2
@@ -94,7 +98,7 @@ class TestAlerts:
 
         # Verify the contents of the active alert
         entry = robot.fleet.ActiveAlerts[alert_id]
-        assert datetime.fromisoformat(entry["activation_date"])
+        assert get_current_time_with_timezone() >= entry["activation_date"]
         assert entry["args"] == '{"param1": "value1"}'
 
         # Deactivate the alert
@@ -141,7 +145,7 @@ class TestAlerts:
 
         # Verify the contents of the active alert
         entry = robot.fleet.ActiveAlerts[alert_id]
-        assert datetime.fromisoformat(entry["activation_date"])
+        assert get_current_time_with_timezone() >= entry["activation_date"]
         assert entry["args"] == '{"placeholder": "filled_value"}'
 
         # Deactivate the alert

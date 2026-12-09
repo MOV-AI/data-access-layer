@@ -1,5 +1,4 @@
 import json
-from datetime import datetime
 from threading import Lock
 from typing import List
 from functools import cached_property
@@ -8,6 +7,7 @@ from dal.scopes.scope import Scope
 from dal.scopes.robot import Robot
 from movai_core_shared.logger import Log
 from movai_core_shared.consts import DeactivationType
+from movai_core_shared.common.time import get_current_time_with_timezone
 
 try:
     from movai_core_enterprise.telemetry_client.alerts_telemetry_client import AlertsTelemetryClient
@@ -81,7 +81,7 @@ class Alert(Scope):
         args = json.dumps(kwargs, default=str)
         self._robot.add_active_alert(
             self.alert_id,
-            AlertActivationData(args=args, activation_date=datetime.now().isoformat()),
+            AlertActivationData(args=args, activation_date=get_current_time_with_timezone()),
         )
 
     def deactivate(self, deactivation_type: str = DeactivationType.REQUESTED):

@@ -12,6 +12,7 @@ from pathlib import Path
 from babel.core import Locale
 from babel.messages.catalog import Catalog
 from babel.messages.pofile import write_po
+from movai_core_shared.common.time import get_current_time_string_with_timezone
 
 try:
     from ast import unparse
@@ -218,7 +219,7 @@ def make_json_file(output_path: Path, name: str) -> None:
                         name: {
                             "Label": name,
                             "LastUpdate": {
-                                "date": datetime.now().strftime("%d/%m/%Y at %H:%M:%S"),
+                                "date": get_current_time_string_with_timezone(),
                                 "user": "movai@internal",
                             },
                         }
