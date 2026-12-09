@@ -9,7 +9,6 @@
    Backup a.k.a. Import Export tool
 """
 import argparse
-from datetime import datetime, timezone
 import os
 import re
 import sys
@@ -26,6 +25,7 @@ from dal.utils.project_metadata import ProjectSource, FilesystemProjectSource
 from movai_core_shared.envvars import RAISE_METADATA_VALIDATION_ERRORS
 from movai_core_shared.exceptions import ExportException, ImportException, RemoveException
 from movai_core_shared.logger import Log
+from movai_core_shared.common.time import get_current_time_with_timezone
 
 LOGGER = Log.get_logger(__name__)
 
@@ -393,7 +393,7 @@ class Importer(Backup):
                 package_name=package_name,
                 new_data={
                     "version": package_version,
-                    "import-date": datetime.now(timezone.utc).isoformat(),
+                    "import-date": get_current_time_with_timezone(),
                     scope: tracked_objects,
                 },
             )

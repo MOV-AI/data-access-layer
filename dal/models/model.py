@@ -8,8 +8,8 @@
 """
 from abc import ABC
 from importlib import import_module
-from datetime import datetime, timezone
 from typing import List
+from movai_core_shared.common.time import get_current_time_string_with_timezone
 from movai_core_shared.exceptions import DoesNotExist
 from movai_core_shared.logger import Log
 from .scopestree import ScopeInstanceVersionNode, ScopesTree, ScopeNode, scopes
@@ -273,7 +273,7 @@ class Model(ScopeInstanceVersionNode, ABC):
 
     @staticmethod
     def _current_time() -> str:
-        return datetime.now(timezone.utc).strftime("%d/%m/%Y at %H:%M:%S")
+        return get_current_time_string_with_timezone()
 
     def update_time(self) -> None:
         """update the LastUpdate field in the Model entry with current time."""
