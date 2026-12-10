@@ -3,6 +3,7 @@
 ## vTBD
 - [BP-1956](https://movai.atlassian.net/browse/BP-1956): Heartbeat and command listener survive database drops
   - MovaiDB subscriptions are made again when Redis restarts or their connection drops, and a failing callback no longer ends them
+  - Redis connections and replies have a timeout to prevent indefinite blocking
 
 ## v3.34.4
 - [BP-1960](https://movai.atlassian.net/browse/BP-1960): Add timezone offset to alert timestamps.

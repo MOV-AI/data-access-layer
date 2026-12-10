@@ -282,18 +282,21 @@ class Redis(metaclass=Singleton):
             host=MovaiDB.REDIS_MASTER_HOST,
             port=MovaiDB.REDIS_MASTER_PORT,
             db=0,
+            socket_timeout=MovaiDB.REDIS_SOCKET_TIMEOUT,
         )
         self.slave_pool = redis.ConnectionPool(
             connection_class=Connection,
             host=MovaiDB.REDIS_SLAVE_HOST,
             port=MovaiDB.REDIS_SLAVE_PORT,
             db=0,
+            socket_timeout=MovaiDB.REDIS_SOCKET_TIMEOUT,
         )
         self.local_pool = redis.ConnectionPool(
             connection_class=Connection,
             host=MovaiDB.REDIS_LOCAL_HOST,
             port=MovaiDB.REDIS_LOCAL_PORT,
             db=0,
+            socket_timeout=MovaiDB.REDIS_SOCKET_TIMEOUT,
         )
 
         self.thread = None
@@ -337,6 +340,8 @@ class MovaiDB:
     REDIS_LOCAL_HOST = getenv("REDIS_LOCAL_HOST", "redis-local")
     REDIS_LOCAL_PORT = int(getenv("REDIS_LOCAL_PORT", 6379))
     REDIS_SLAVE_HOST = getenv("REDIS_SLAVE_HOST", REDIS_MASTER_HOST)
+    # Seconds to wait for Redis, to connect and for each reply
+    REDIS_SOCKET_TIMEOUT = float(getenv("REDIS_SOCKET_TIMEOUT", 30))
     DB_SCHEMA = DBSchema()
     _API_STAR = None
 

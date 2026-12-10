@@ -39,6 +39,10 @@ if TYPE_CHECKING:
 
 LOGGER = Log.get_logger("dal.mov.ai")
 
+PULSE_KEY = "movai:robot_pulse:%s"
+# seconds a pulse is kept after the last one, so the pulse of a robot that left is removed
+PULSE_EXPIRE = 3600
+
 
 class Robot(Scope):
     """Robot class that deals with robot related stuff
@@ -336,3 +340,18 @@ class Robot(Scope):
             MovaiDB("global").set(to_send)
         if db in ["all", "local"]:
             MovaiDB("local").set(to_send)
+
+    @classmethod
+    def cls_update_pulse(cls, name: str, pulse: dict) -> None:
+        """Writes the pulse of a robot to the global database.
+
+        Args:
+            name (str): The name of the robot.
+            pulse (dict): The fields of the pulse.
+
+        """
+        key = PULSE_KEY % name
+        pipe = MovaiDB("global").db_write.pipeline()
+        pipe.hmset(key, pulse)
+        pipe.expire(key, PULSE_EXPIRE)
+        pipe.execute()
