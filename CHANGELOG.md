@@ -1,5 +1,9 @@
 # Changelog
 
+## vTBD
+- [DP-2313](https://movai.atlassian.net/browse/DP-2313): security: revoke GitHub personal access tokens leaked in data-access-layer, movai-flow and published PyPI packages
+  - Delete dal/classes/authentication.py and its .gitignore entry
+
 ## v3.28.4
 - [BP-1960](https://movai.atlassian.net/browse/BP-1960): Add timezone offset to alert timestamps.
 
