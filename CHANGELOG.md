@@ -1,5 +1,9 @@
 # Changelog
 
+## vTBD
+- [DP-2313](https://movai.atlassian.net/browse/DP-2313): security: revoke GitHub personal access tokens leaked in data-access-layer, movai-flow and published PyPI packages
+  - Delete dal/classes/authentication.py and its .gitignore entry
+
 ## v3.23.8
 - [BP-1714](https://movai.atlassian.net/browse/BP-1714): Validate file size and safeguard for noneviction raised errors
   - Add validation for file size is lower than available memory before writing to Redis.
