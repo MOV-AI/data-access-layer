@@ -1,5 +1,10 @@
 # Changelog
 
+## vTBD
+- [BP-1956](https://movai.atlassian.net/browse/BP-1956): Heartbeat and command listener survive database drops
+  - MovaiDB subscriptions are made again when Redis restarts or their connection drops, and a failing callback no longer ends them
+  - Redis connections and replies have a timeout to prevent indefinite blocking
+
 ## v3.34.5
 - [DP-2313](https://movai.atlassian.net/browse/DP-2313): security: revoke GitHub personal access tokens leaked in data-access-layer, movai-flow and published PyPI packages
   - Delete dal/classes/authentication.py and its .gitignore entry

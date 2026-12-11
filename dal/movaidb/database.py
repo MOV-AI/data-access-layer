@@ -28,6 +28,7 @@ from dal.classes import Singleton
 from movai_core_shared.exceptions import InvalidStructure
 from movai_core_shared.logger import Log
 from .db_schema import DBSchema
+from .subscription import keep_subscribed
 
 StrOrDictRecursive = Union[str, None, Dict[str, "StrOrDictRecursive"]]
 DB_CONNECT_RETRIES = 3
@@ -281,18 +282,21 @@ class Redis(metaclass=Singleton):
             host=MovaiDB.REDIS_MASTER_HOST,
             port=MovaiDB.REDIS_MASTER_PORT,
             db=0,
+            socket_timeout=MovaiDB.REDIS_SOCKET_TIMEOUT,
         )
         self.slave_pool = redis.ConnectionPool(
             connection_class=Connection,
             host=MovaiDB.REDIS_SLAVE_HOST,
             port=MovaiDB.REDIS_SLAVE_PORT,
             db=0,
+            socket_timeout=MovaiDB.REDIS_SOCKET_TIMEOUT,
         )
         self.local_pool = redis.ConnectionPool(
             connection_class=Connection,
             host=MovaiDB.REDIS_LOCAL_HOST,
             port=MovaiDB.REDIS_LOCAL_PORT,
             db=0,
+            socket_timeout=MovaiDB.REDIS_SOCKET_TIMEOUT,
         )
 
         self.thread = None
@@ -336,6 +340,8 @@ class MovaiDB:
     REDIS_LOCAL_HOST = getenv("REDIS_LOCAL_HOST", "redis-local")
     REDIS_LOCAL_PORT = int(getenv("REDIS_LOCAL_PORT", 6379))
     REDIS_SLAVE_HOST = getenv("REDIS_SLAVE_HOST", REDIS_MASTER_HOST)
+    # Seconds to wait for Redis, to connect and for each reply
+    REDIS_SOCKET_TIMEOUT = float(getenv("REDIS_SOCKET_TIMEOUT", 30))
     DB_SCHEMA = DBSchema()
     _API_STAR = None
 
@@ -806,25 +812,22 @@ class MovaiDB:
     async def task_subscriber(
         self, key: str, callback, port_name: Optional[str] = None, node_name: Optional[str] = None
     ) -> None:
-        """Calls a callback every time it gets a message."""
-        # Acquires a connection from free pool.
-        # Creates new connection if needed.
-        _conn = await self.pubsub.acquire()
-        # Create Redis interface
-        conn = aioredis.Redis(_conn)
-        # Switch connection to Pub/Sub mode and subscribe to specified patterns
-        channel = await conn.psubscribe(key)
-        if port_name and node_name:
-            SubscribeManager().register_sub(node_name + port_name)
-        # Waits for message to become available in channel
-        while await channel[0].wait_message():
-            msg = await channel[0].get(encoding="utf-8")
-            callback(msg)
-        conn.close()
-        await conn.wait_closed()
-        # Delete from cache the subscribed key
-        if port_name and node_name:
-            SubscribeManager().unregister_sub(node_name + port_name)
+        """Calls a callback every time it gets a message, subscribing again when the
+        subscription is lost, until cancelled or the pool is closed."""
+        registered = node_name + port_name if port_name and node_name else None
+
+        def on_subscribed():
+            if registered:
+                SubscribeManager().register_sub(registered)
+
+        try:
+            await keep_subscribed(
+                self.pubsub, key, callback, after_subscribe=on_subscribed, encoding="utf-8"
+            )
+        finally:
+            # Delete from cache the subscribed key
+            if registered and SubscribeManager().is_registered(registered):
+                SubscribeManager().unregister_sub(registered)
 
     # ===================  List and Hashes  ===============================
     def lpush(self, _input: dict, pickl: bool = True):

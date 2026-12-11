@@ -9,7 +9,7 @@
 
    Module that implements Robot namespace
 """
-from typing import TYPE_CHECKING, List, Optional
+from typing import TYPE_CHECKING, Dict, List, Optional, Tuple
 import asyncio
 import uuid
 import pickle
@@ -38,6 +38,12 @@ if TYPE_CHECKING:
 
 
 LOGGER = Log.get_logger("dal.mov.ai")
+
+PULSE_KEY = "movai:robot_pulse:%s"
+# seconds a pulse is kept after the last one, so the pulse of a robot that left is removed
+PULSE_EXPIRE = 3600
+# The status of a robot, a hash rewritten by the robot every few seconds with a new timestamp
+STATUS_KEY = "Robot:%s,Status:"
 
 
 class Robot(Scope):
@@ -336,3 +342,72 @@ class Robot(Scope):
             MovaiDB("global").set(to_send)
         if db in ["all", "local"]:
             MovaiDB("local").set(to_send)
+
+    @classmethod
+    def cls_update_pulse(cls, name: str, pulse: dict) -> None:
+        """Writes the pulse of a robot to the global database.
+
+        Args:
+            name (str): The name of the robot.
+            pulse (dict): The fields of the pulse.
+
+        """
+        key = PULSE_KEY % name
+        pipe = MovaiDB("global").db_write.pipeline()
+        pipe.hmset(key, pulse)
+        pipe.expire(key, PULSE_EXPIRE)
+        pipe.execute()
+
+    @classmethod
+    def cls_get_names(cls) -> Dict[str, str]:
+        """Gets the name of every robot of the fleet, from the global database.
+
+        Returns:
+            Dict[str, str]: The name of each robot, by robot id.
+
+        """
+        found = MovaiDB("global").find({"Robot": {"*": {"RobotName": "*"}}})
+        # the name is part of the key, found gives it as the value of RobotName
+        return {
+            robot_id: fields.get("RobotName", "")
+            for robot_id, fields in found.get("Robot", {}).items()
+        }
+
+    @classmethod
+    def cls_get_signs_of_life(
+        cls, names: List[str]
+    ) -> Dict[str, Tuple[Optional[float], Optional[Dict[str, str]]]]:
+        """Reads the status timestamp and the pulse of robots from the global database, at
+        the same moment.
+
+        Args:
+            names (List[str]): The names of the robots, their ids.
+
+        Returns:
+            Dict[str, Tuple[Optional[float], Optional[Dict[str, str]]]]: By robot: the
+                timestamp of its status, None if it has none, and the fields of its pulse,
+                None if it sends none.
+
+        """
+        pipe = MovaiDB("global").db_read.pipeline(transaction=False)
+        for name in names:
+            pipe.hget(STATUS_KEY % name, "timestamp")
+        for name in names:
+            pipe.hgetall(PULSE_KEY % name)
+        replies = pipe.execute(raise_on_error=False)
+
+        signs = {}
+        for name, timestamp, pulse in zip(names, replies, replies[len(names) :]):
+            try:
+                # the status is written by MovaiDB, which pickles each field of a hash
+                timestamp = None if timestamp is None else pickle.loads(timestamp)
+            except Exception:  # pylint: disable=broad-except
+                timestamp = None
+            if isinstance(pulse, dict) and pulse:
+                pulse = {
+                    field.decode("utf-8"): value.decode("utf-8") for field, value in pulse.items()
+                }
+            else:
+                pulse = None
+            signs[name] = (timestamp, pulse)
+        return signs
