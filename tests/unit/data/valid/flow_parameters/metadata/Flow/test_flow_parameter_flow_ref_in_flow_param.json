@@ -102,6 +102,24 @@
                         }
                     }
                 },
+                "mixed_node": {
+                    "NodeLabel": "mixed_node",
+                    "Parameter": {
+                        "log_description": {
+                            "Type": "string",
+                            "Value": "Parameter is $(flow mixed)"
+                        }
+                    },
+                    "Template": "FlowParamTestNode",
+                    "Visualization": {
+                        "x": {
+                            "Value": 0
+                        },
+                        "y": {
+                            "Value": 0
+                        }
+                    }
+                },
                 "param_ref_node": {
                     "NodeLabel": "param_ref_node",
                     "Parameter": {
@@ -215,6 +233,11 @@
                     "Description": "",
                     "Type": "string",
                     "Value": "False"
+                },
+                "mixed": {
+                    "Description": "",
+                    "Type": "string",
+                    "Value": "x $(flow mixed) $(flow base)"
                 },
                 "param_self_ref": {
                     "Description": "",

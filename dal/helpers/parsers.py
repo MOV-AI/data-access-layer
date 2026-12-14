@@ -53,7 +53,6 @@ class ParamParser:
     # (flow ref, parameter name) of the flow parameters being resolved for a $(flow ...) found in
     # another flow parameter of the same flow, to report a reference cycle instead of recursing
     _flow_parameters_in_resolution = ContextVar("flow_parameters_in_resolution", default=())
-    _FLOW_REFERENCE = re.compile(r"\$\(flow\s+([\w\.-]+)\)")
 
     __REGEX__ = r"\$\((param|config|var|flow)[^$)]+\)"
 
@@ -447,11 +446,21 @@ class ParamParser:
         """
 
         if type(instance).__name__ == "Flow":
-            # $(flow p) in a parameter of a flow run directly:
-            # p is a parameter of this flow, as $(param p)
-            return self.eval_param(
-                param_name, default, instance, node_name, error_cls=UndefinedFlowParameterError
-            )
+            if len(node_name.split("__")) == 1:
+                # $(flow p) in a parameter of a flow run directly:
+                # p is a parameter of this flow, as $(param p)
+                return self.eval_param(
+                    param_name, default, instance, node_name, error_cls=UndefinedFlowParameterError
+                )
+            # $(flow p) in a parameter of a subflow: resolved as the node at node_name resolves it
+            with self._resolving_flow_parameter(instance, param_name) as resolving:
+                if not resolving:
+                    return self._undefined(
+                        UndefinedFlowParameterError,
+                        f'Flow parameter "{param_name}" of flow "{instance.ref}" references itself',
+                        default,
+                    )
+                return self._eval_flow(param_name, default, instance, node_name)
 
         # Ensure that flow resolution memoization is initialized
         memo = self._flow_resolution_memo.get()
@@ -497,8 +506,8 @@ class ParamParser:
         # Check if this is the main flow or a subflow
         is_subflow = len(node_name_arr) > 1
 
-        flow = instance.flow
         cls_name = type(instance).__name__
+        flow = instance if cls_name == "Flow" else instance.flow
         flow_has_param = flow.has_param(param_name)
 
         # Check if the main flow has the parameter defined.
@@ -515,12 +524,9 @@ class ParamParser:
 
             value = default
         else:
-            value = flow.get_param(param_name, context=self.context, is_subflow=is_subflow)
-
-            if is_subflow:
-                value = self._resolve_other_flow_references(
-                    param_name, value, flow, instance, node_name
-                )
+            value = flow.get_param(
+                param_name, context=self.context, is_subflow=is_subflow, node_name=node_name
+            )
 
             # Use the default value if the flow parameter is None
             if value is None:
@@ -528,7 +534,7 @@ class ParamParser:
 
         if is_subflow:
             # instance is not in the main flow, check parent containers for the parameter value
-            if cls_name not in ["NodeInst", "Container"]:
+            if cls_name not in ["NodeInst", "Container", "Flow"]:
                 msg = f'Instance type "{cls_name}" not supported'
                 raise ValueError(msg)
 
@@ -586,46 +592,6 @@ class ParamParser:
             raise error_cls(message)
         self._log_validation_disabled_warning(f"{message}. Returning unresolved value.")
         return fallback
-
-    def _resolve_other_flow_references(
-        self,
-        param_name: str,
-        value: Any,
-        flow: "Flow",
-        instance: Union["NodeInst", "Container"],
-        node_name: str,
-    ) -> Any:
-        """Resolves the references to other parameters of a subflow in one of its parameters.
-
-        For a subflow, Flow.get_param returns a parameter containing $(flow ...) unparsed. In
-        parameter p, $(flow p) passes the value through to the parent flow and is resolved by
-        _eval_flow. Any other $(flow q) is parameter q of the same subflow: it is resolved as
-        `instance` resolves $(flow q), so a value bound by the parent container overrides the
-        subflow's own, and then the rest of the value (e.g. a $(config ...) around it) is parsed.
-        """
-
-        if not isinstance(value, str) or not self._FLOW_REFERENCE.search(value):
-            return value
-
-        def resolve(match: "re.Match") -> str:
-            if match.group(1) == param_name:
-                return match.group(0)
-            return str(self.eval_flow(match.group(1), match.group(0), instance, node_name))
-
-        with self._resolving_flow_parameter(flow, param_name) as resolving:
-            if not resolving:
-                return self._undefined(
-                    UndefinedFlowParameterError,
-                    f'Flow parameter "{param_name}" of flow "{flow.ref}" references itself',
-                    value,
-                )
-            value = self._FLOW_REFERENCE.sub(resolve, value)
-
-        if self._has_unresolved_flow_reference(value):
-            # Still passes p through to the parent flow: _eval_flow resolves it from there.
-            return value
-
-        return flow.parser.parse(param_name, value, "", flow, context=self.context)
 
 
 def get_string_from_template(template: str, task_entry: object) -> str:
