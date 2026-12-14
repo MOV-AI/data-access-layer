@@ -256,7 +256,10 @@ class Flow(Model):
 
     def get_start_nodes(self) -> list:
         """
-        Returns all node instances with a link to the START node
+        Returns all node instances with a link to the START node, including those of subflows.
+
+        Each node is returned once, even when it has several links to START,
+        e.g. from both a flow and its subflow.
         """
 
         output = []
@@ -268,7 +271,8 @@ class Flow(Model):
             if link.From.str.upper() == self.__START__:
                 output.append(link.To.node_inst)
 
-        return output
+        # dict.fromkeys removes the repeated nodes, keeping their order
+        return list(dict.fromkeys(output))
 
     def get_param(
         self,

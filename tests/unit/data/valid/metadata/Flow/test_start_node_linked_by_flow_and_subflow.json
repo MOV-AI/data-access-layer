@@ -1,0 +1,38 @@
+{
+    "Flow": {
+        "test_start_node_linked_by_flow_and_subflow": {
+            "Container": {
+                "subflow": {
+                    "ContainerFlow": "delete_me",
+                    "ContainerLabel": "subflow",
+                    "Visualization": {
+                        "x": {
+                            "Value": 0.01
+                        },
+                        "y": {
+                            "Value": 0.006
+                        }
+                    }
+                }
+            },
+            "Description": "Links to start the node that its subflow also links to start",
+            "ExposedPorts": {},
+            "Info": "",
+            "Label": "test_start_node_linked_by_flow_and_subflow",
+            "LastUpdate": {
+                "date": "11/12/2026 at 12:00:00",
+                "user": "movai@internal"
+            },
+            "Layers": {},
+            "Links": {
+                "4f1c2d3e-5a6b-4c7d-8e9f-0a1b2c3d4e5f": {
+                    "From": "start/start/start",
+                    "To": "subflow__delete_me/in/in"
+                }
+            },
+            "User": "",
+            "Version": "",
+            "VersionDelta": {}
+        }
+    }
+}

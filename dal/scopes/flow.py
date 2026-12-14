@@ -273,7 +273,11 @@ class Flow(Scope):
 
     # ported
     def get_start_nodes(self) -> list:
-        """List of nodes with a start port"""
+        """List of nodes with a start port, including those of subflows.
+
+        Each node is listed once, even when it has several links to start,
+        e.g. from both a flow and its subflow.
+        """
         output = []
         if self.__dict__["cache_dict"] is None:
             self.__dict__["cache_dict"] = self.get_dict(recursive=True)
@@ -283,7 +287,8 @@ class Flow(Scope):
             if "START/START/START" in port_from.upper():
                 node_inst = port_to.split("/")[0]
                 output.append(node_inst)
-        return output
+        # dict.fromkeys removes the repeated nodes, keeping their order
+        return list(dict.fromkeys(output))
 
     # WONT PORT -> NodeInst
     # node_inst = flow.get_node_inst(<node_inst name>)["ref"]
