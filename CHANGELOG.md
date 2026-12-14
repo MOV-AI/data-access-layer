@@ -1,6 +1,6 @@
 # Changelog
 
-## vTBD
+## v3.34.6
 - [BP-1988](https://movai.atlassian.net/browse/BP-1988): Node linked to start in both a flow and its subflow is launched twice and one process is never terminated
   - Return each start node of a Flow once, also when it is linked to start by both the flow and its subflow
 
