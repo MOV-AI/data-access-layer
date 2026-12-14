@@ -48,6 +48,42 @@
                         }
                     }
                 },
+                "falsy_flow_node": {
+                    "NodeLabel": "falsy_flow_node",
+                    "Parameter": {
+                        "log_description": {
+                            "Type": "string",
+                            "Value": "Parameter is $(flow falsy_flow)"
+                        }
+                    },
+                    "Template": "FlowParamTestNode",
+                    "Visualization": {
+                        "x": {
+                            "Value": 0
+                        },
+                        "y": {
+                            "Value": 0
+                        }
+                    }
+                },
+                "falsy_param_node": {
+                    "NodeLabel": "falsy_param_node",
+                    "Parameter": {
+                        "log_description": {
+                            "Type": "string",
+                            "Value": "Parameter is $(flow falsy_param)"
+                        }
+                    },
+                    "Template": "FlowParamTestNode",
+                    "Visualization": {
+                        "x": {
+                            "Value": 0
+                        },
+                        "y": {
+                            "Value": 0
+                        }
+                    }
+                },
                 "flow_ref_node": {
                     "NodeLabel": "flow_ref_node",
                     "Parameter": {
@@ -84,12 +120,48 @@
                         }
                     }
                 },
+                "param_self_ref_node": {
+                    "NodeLabel": "param_self_ref_node",
+                    "Parameter": {
+                        "log_description": {
+                            "Type": "string",
+                            "Value": "Parameter is $(flow param_self_ref)"
+                        }
+                    },
+                    "Template": "FlowParamTestNode",
+                    "Visualization": {
+                        "x": {
+                            "Value": 0
+                        },
+                        "y": {
+                            "Value": 0
+                        }
+                    }
+                },
                 "self_ref_node": {
                     "NodeLabel": "self_ref_node",
                     "Parameter": {
                         "log_description": {
                             "Type": "string",
                             "Value": "Parameter is $(flow self_ref)"
+                        }
+                    },
+                    "Template": "FlowParamTestNode",
+                    "Visualization": {
+                        "x": {
+                            "Value": 0
+                        },
+                        "y": {
+                            "Value": 0
+                        }
+                    }
+                },
+                "zero_flow_node": {
+                    "NodeLabel": "zero_flow_node",
+                    "Parameter": {
+                        "log_description": {
+                            "Type": "string",
+                            "Value": "Parameter is $(flow zero_flow)"
                         }
                     },
                     "Template": "FlowParamTestNode",
@@ -129,6 +201,26 @@
                     "Type": "string",
                     "Value": "derived from $(param base)"
                 },
+                "falsy_flow": {
+                    "Description": "",
+                    "Type": "string",
+                    "Value": "$(flow flag)"
+                },
+                "falsy_param": {
+                    "Description": "",
+                    "Type": "string",
+                    "Value": "$(param flag)"
+                },
+                "flag": {
+                    "Description": "",
+                    "Type": "string",
+                    "Value": "False"
+                },
+                "param_self_ref": {
+                    "Description": "",
+                    "Type": "string",
+                    "Value": "$(param param_self_ref)"
+                },
                 "project_file_name": {
                     "Description": "",
                     "Type": "string",
@@ -143,6 +235,16 @@
                     "Description": "",
                     "Type": "string",
                     "Value": "$(config $(flow project_file_name).configurations.smart)"
+                },
+                "zero": {
+                    "Description": "",
+                    "Type": "string",
+                    "Value": "0"
+                },
+                "zero_flow": {
+                    "Description": "",
+                    "Type": "string",
+                    "Value": "$(flow zero)"
                 }
             },
             "User": "",

@@ -319,3 +319,35 @@ class TestFlowParameters:
         params = Flow(FLOW_REF_IN_FLOW_PARAM).get_node_params("self_ref_node")
 
         assert params["log_description"] == "Parameter is $(flow self_ref)"
+
+    @pytest.mark.parametrize(
+        "node_inst, expected",
+        [
+            ("falsy_param_node", "Parameter is False"),
+            ("falsy_flow_node", "Parameter is False"),
+            ("zero_flow_node", "Parameter is 0"),
+        ],
+    )
+    def test_falsy_flow_parameter_values_are_resolved(
+        self, flow_parameter_test_data, node_inst, expected
+    ):
+        """
+        Test that a flow parameter referenced with $(param p) or $(flow p) resolves to its value
+        when that value is falsy (False, 0), instead of staying unresolved.
+        """
+        from dal.models.flow import Flow
+
+        params = Flow(FLOW_REF_IN_FLOW_PARAM).get_node_params(node_inst)
+
+        assert params["log_description"] == expected
+
+    def test_self_referencing_param_reference_raises_error(self, flow_parameter_test_data):
+        """
+        Test that a flow parameter referencing itself with $(param p) raises an error instead
+        of recursing.
+        """
+        from dal.exceptions import UndefinedParamParameterError
+        from dal.models.flow import Flow
+
+        with pytest.raises(UndefinedParamParameterError, match="references itself"):
+            Flow(FLOW_REF_IN_FLOW_PARAM).get_node_params("param_self_ref_node")

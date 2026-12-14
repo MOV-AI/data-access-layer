@@ -318,6 +318,7 @@ class ParamParser:
         default: str,
         instance: Union["Flow", "NodeInst", "Container"],
         node_name: str,
+        error_cls: type = UndefinedParamParameterError,
     ) -> any:
         """
         Returns the param expression evaluated or default
@@ -328,6 +329,8 @@ class ParamParser:
             default (str): default value with parsing
             instance (NodeInst || Container): an instance
             node_name (str): node instance name (may be in the context of a subflow)
+            error_cls (type): error raised for a flow parameter that is missing or references
+                itself; eval_flow passes UndefinedFlowParameterError for $(flow p)
 
         Returns:
             output (any): the value of the parameter or the default
@@ -335,19 +338,24 @@ class ParamParser:
 
         cls_name = type(instance).__name__
         if cls_name == "Flow":  # Flows don't have a node name
-            if not instance.has_param(param_name):
-                if RAISE_FLOW_VALIDATION_ERRORS:
-                    raise UndefinedParamParameterError(
-                        f'Parameter "{param_name}" is not defined in flow "{instance.ref}"'
+            flow = cast("Flow", instance)
+            kind = "Flow parameter" if error_cls is UndefinedFlowParameterError else "Parameter"
+            if not flow.has_param(param_name):
+                return self._undefined(
+                    error_cls,
+                    f'{kind} "{param_name}" is not defined in flow "{flow.ref}"',
+                    default,
+                )
+            with self._resolving_flow_parameter(flow, param_name) as resolving:
+                if not resolving:
+                    return self._undefined(
+                        error_cls,
+                        f'{kind} "{param_name}" of flow "{flow.ref}" references itself',
+                        default,
                     )
-                else:
-                    self._log_validation_disabled_warning(
-                        f'Parameter "{param_name}" is not defined in flow "{instance.ref}". '
-                        f"Using default value."
-                    )
-                    return default
-            instance = cast("Flow", instance)
-            output = instance.get_param(param_name, self.context) or default
+                output = flow.get_param(param_name, self.context)
+            if output is None:
+                output = default
         elif cls_name in ["NodeInst", "Container"]:
             if not instance.has_param(param_name, node_name, self.context):
                 if RAISE_FLOW_VALIDATION_ERRORS:
@@ -439,8 +447,11 @@ class ParamParser:
         """
 
         if type(instance).__name__ == "Flow":
-            # A parameter of a flow run directly references another parameter of that flow
-            return self._eval_flow_in_flow_parameter(param_name, default, cast("Flow", instance))
+            # $(flow p) in a parameter of a flow run directly:
+            # p is a parameter of this flow, as $(param p)
+            return self.eval_param(
+                param_name, default, instance, node_name, error_cls=UndefinedFlowParameterError
+            )
 
         # Ensure that flow resolution memoization is initialized
         memo = self._flow_resolution_memo.get()
@@ -551,51 +562,30 @@ class ParamParser:
 
     @contextmanager
     def _resolving_flow_parameter(self, flow: "Flow", param_name: str):
-        """Marks a flow parameter as being resolved; raises if it already is (a reference cycle)."""
+        """Marks a flow parameter as being resolved while in the block.
+
+        Yields False, without marking it, if it already is: the parameter references itself,
+        directly or through other flow parameters.
+        """
 
         in_resolution = self._flow_parameters_in_resolution.get()
         if (flow.ref, param_name) in in_resolution:
-            raise UndefinedFlowParameterError(
-                f'Flow parameter "{param_name}" of flow "{flow.ref}" references itself'
-            )
+            yield False
+            return
         token = self._flow_parameters_in_resolution.set(in_resolution + ((flow.ref, param_name),))
         try:
-            yield
+            yield True
         finally:
             self._flow_parameters_in_resolution.reset(token)
 
-    def _eval_flow_in_flow_parameter(self, param_name: str, default: str, flow: "Flow") -> Any:
-        """Evaluates $(flow p) in a parameter of a flow that is run directly: p is a parameter of
-        that same flow, as with $(param p).
+    def _undefined(self, error_cls: type, message: str, fallback: Any) -> Any:
+        """Raises error_cls(message), or, with validation errors disabled, logs it and returns
+        the fallback (the unresolved expression)."""
 
-        A flow parameter cannot reference itself here: in a subflow, "p": "$(flow p)" passes the
-        value through to the parent flow, but a flow that is run directly has no parent.
-        """
-
-        if not flow.has_param(param_name):
-            if RAISE_FLOW_VALIDATION_ERRORS:
-                raise UndefinedFlowParameterError(
-                    f'Flow parameter "{param_name}" is not defined in flow "{flow.ref}"'
-                )
-            self._log_validation_disabled_warning(
-                f'Flow parameter "{param_name}" is not defined in flow "{flow.ref}". '
-                f"Returning unresolved value."
-            )
-            return default
-
-        try:
-            with self._resolving_flow_parameter(flow, param_name):
-                value = flow.get_param(param_name, context=self.context)
-        except UndefinedFlowParameterError:
-            if RAISE_FLOW_VALIDATION_ERRORS:
-                raise
-            self._log_validation_disabled_warning(
-                f'Flow parameter "{param_name}" of flow "{flow.ref}" references itself. '
-                f"Returning unresolved value."
-            )
-            return default
-
-        return default if value is None else value
+        if RAISE_FLOW_VALIDATION_ERRORS:
+            raise error_cls(message)
+        self._log_validation_disabled_warning(f"{message}. Returning unresolved value.")
+        return fallback
 
     def _resolve_other_flow_references(
         self,
@@ -614,9 +604,7 @@ class ParamParser:
         subflow's own, and then the rest of the value (e.g. a $(config ...) around it) is parsed.
         """
 
-        if not isinstance(value, str):
-            return value
-        if not {m for m in self._FLOW_REFERENCE.findall(value) if m != param_name}:
+        if not isinstance(value, str) or not self._FLOW_REFERENCE.search(value):
             return value
 
         def resolve(match: "re.Match") -> str:
@@ -624,7 +612,13 @@ class ParamParser:
                 return match.group(0)
             return str(self.eval_flow(match.group(1), match.group(0), instance, node_name))
 
-        with self._resolving_flow_parameter(flow, param_name):
+        with self._resolving_flow_parameter(flow, param_name) as resolving:
+            if not resolving:
+                return self._undefined(
+                    UndefinedFlowParameterError,
+                    f'Flow parameter "{param_name}" of flow "{flow.ref}" references itself',
+                    value,
+                )
             value = self._FLOW_REFERENCE.sub(resolve, value)
 
         if self._has_unresolved_flow_reference(value):
