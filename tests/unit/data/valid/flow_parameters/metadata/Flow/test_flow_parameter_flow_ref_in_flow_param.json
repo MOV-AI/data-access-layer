@@ -1,0 +1,153 @@
+{
+    "Flow": {
+        "test_flow_parameter_flow_ref_in_flow_param": {
+            "Description": "",
+            "ExposedPorts": {},
+            "Info": "",
+            "Label": "test_flow_parameter_flow_ref_in_flow_param",
+            "LastUpdate": {
+                "date": "14/12/2026 at 00:00:00",
+                "user": "movai@internal"
+            },
+            "Layers": {},
+            "Links": {},
+            "NodeInst": {
+                "config_node": {
+                    "NodeLabel": "config_node",
+                    "Parameter": {
+                        "log_description": {
+                            "Type": "string",
+                            "Value": "Parameter is $(flow smart_config_file_name)"
+                        }
+                    },
+                    "Template": "FlowParamTestNode",
+                    "Visualization": {
+                        "x": {
+                            "Value": 0
+                        },
+                        "y": {
+                            "Value": 0
+                        }
+                    }
+                },
+                "cycle_node": {
+                    "NodeLabel": "cycle_node",
+                    "Parameter": {
+                        "log_description": {
+                            "Type": "string",
+                            "Value": "Parameter is $(flow cycle_a)"
+                        }
+                    },
+                    "Template": "FlowParamTestNode",
+                    "Visualization": {
+                        "x": {
+                            "Value": 0
+                        },
+                        "y": {
+                            "Value": 0
+                        }
+                    }
+                },
+                "flow_ref_node": {
+                    "NodeLabel": "flow_ref_node",
+                    "Parameter": {
+                        "log_description": {
+                            "Type": "string",
+                            "Value": "Parameter is $(flow derived_flow)"
+                        }
+                    },
+                    "Template": "FlowParamTestNode",
+                    "Visualization": {
+                        "x": {
+                            "Value": 0
+                        },
+                        "y": {
+                            "Value": 0
+                        }
+                    }
+                },
+                "param_ref_node": {
+                    "NodeLabel": "param_ref_node",
+                    "Parameter": {
+                        "log_description": {
+                            "Type": "string",
+                            "Value": "Parameter is $(flow derived_param)"
+                        }
+                    },
+                    "Template": "FlowParamTestNode",
+                    "Visualization": {
+                        "x": {
+                            "Value": 0
+                        },
+                        "y": {
+                            "Value": 0
+                        }
+                    }
+                },
+                "self_ref_node": {
+                    "NodeLabel": "self_ref_node",
+                    "Parameter": {
+                        "log_description": {
+                            "Type": "string",
+                            "Value": "Parameter is $(flow self_ref)"
+                        }
+                    },
+                    "Template": "FlowParamTestNode",
+                    "Visualization": {
+                        "x": {
+                            "Value": 0
+                        },
+                        "y": {
+                            "Value": 0
+                        }
+                    }
+                }
+            },
+            "Parameter": {
+                "base": {
+                    "Description": "",
+                    "Type": "string",
+                    "Value": "base value"
+                },
+                "cycle_a": {
+                    "Description": "",
+                    "Type": "string",
+                    "Value": "$(flow cycle_b)"
+                },
+                "cycle_b": {
+                    "Description": "",
+                    "Type": "string",
+                    "Value": "$(flow cycle_a)"
+                },
+                "derived_flow": {
+                    "Description": "",
+                    "Type": "string",
+                    "Value": "derived from $(flow base)"
+                },
+                "derived_param": {
+                    "Description": "",
+                    "Type": "string",
+                    "Value": "derived from $(param base)"
+                },
+                "project_file_name": {
+                    "Description": "",
+                    "Type": "string",
+                    "Value": "test_flow_parameter_config"
+                },
+                "self_ref": {
+                    "Description": "",
+                    "Type": "string",
+                    "Value": "$(flow self_ref)"
+                },
+                "smart_config_file_name": {
+                    "Description": "",
+                    "Type": "string",
+                    "Value": "$(config $(flow project_file_name).configurations.smart)"
+                }
+            },
+            "User": "",
+            "Version": "",
+            "VersionDelta": {}
+        }
+    }
+}

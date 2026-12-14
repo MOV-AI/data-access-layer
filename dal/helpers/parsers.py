@@ -50,6 +50,10 @@ class ParamParser:
     # Only set inside memoize_flow_resolution(); a ContextVar keeps it out of
     # runtime parsing happening in other threads while a validation runs
     _flow_resolution_memo = ContextVar("flow_resolution_memo", default=None)
+    # (flow ref, parameter name) of the flow parameters being resolved for a $(flow ...) found in
+    # another flow parameter of the same flow, to report a reference cycle instead of recursing
+    _flow_parameters_in_resolution = ContextVar("flow_parameters_in_resolution", default=())
+    _FLOW_REFERENCE = re.compile(r"\$\(flow\s+([\w\.-]+)\)")
 
     __REGEX__ = r"\$\((param|config|var|flow)[^$)]+\)"
 
@@ -434,6 +438,10 @@ class ParamParser:
                 output (any): the expression evaluated
         """
 
+        if type(instance).__name__ == "Flow":
+            # A parameter of a flow run directly references another parameter of that flow
+            return self._eval_flow_in_flow_parameter(param_name, default, cast("Flow", instance))
+
         # Ensure that flow resolution memoization is initialized
         memo = self._flow_resolution_memo.get()
         if memo is None:
@@ -498,6 +506,11 @@ class ParamParser:
         else:
             value = flow.get_param(param_name, context=self.context, is_subflow=is_subflow)
 
+            if is_subflow:
+                value = self._resolve_other_flow_references(
+                    param_name, value, flow, instance, node_name
+                )
+
             # Use the default value if the flow parameter is None
             if value is None:
                 value = default
@@ -535,6 +548,90 @@ class ParamParser:
                 return value
 
         return value
+
+    @contextmanager
+    def _resolving_flow_parameter(self, flow: "Flow", param_name: str):
+        """Marks a flow parameter as being resolved; raises if it already is (a reference cycle)."""
+
+        in_resolution = self._flow_parameters_in_resolution.get()
+        if (flow.ref, param_name) in in_resolution:
+            raise UndefinedFlowParameterError(
+                f'Flow parameter "{param_name}" of flow "{flow.ref}" references itself'
+            )
+        token = self._flow_parameters_in_resolution.set(in_resolution + ((flow.ref, param_name),))
+        try:
+            yield
+        finally:
+            self._flow_parameters_in_resolution.reset(token)
+
+    def _eval_flow_in_flow_parameter(self, param_name: str, default: str, flow: "Flow") -> Any:
+        """Evaluates $(flow p) in a parameter of a flow that is run directly: p is a parameter of
+        that same flow, as with $(param p).
+
+        A flow parameter cannot reference itself here: in a subflow, "p": "$(flow p)" passes the
+        value through to the parent flow, but a flow that is run directly has no parent.
+        """
+
+        if not flow.has_param(param_name):
+            if RAISE_FLOW_VALIDATION_ERRORS:
+                raise UndefinedFlowParameterError(
+                    f'Flow parameter "{param_name}" is not defined in flow "{flow.ref}"'
+                )
+            self._log_validation_disabled_warning(
+                f'Flow parameter "{param_name}" is not defined in flow "{flow.ref}". '
+                f"Returning unresolved value."
+            )
+            return default
+
+        try:
+            with self._resolving_flow_parameter(flow, param_name):
+                value = flow.get_param(param_name, context=self.context)
+        except UndefinedFlowParameterError:
+            if RAISE_FLOW_VALIDATION_ERRORS:
+                raise
+            self._log_validation_disabled_warning(
+                f'Flow parameter "{param_name}" of flow "{flow.ref}" references itself. '
+                f"Returning unresolved value."
+            )
+            return default
+
+        return default if value is None else value
+
+    def _resolve_other_flow_references(
+        self,
+        param_name: str,
+        value: Any,
+        flow: "Flow",
+        instance: Union["NodeInst", "Container"],
+        node_name: str,
+    ) -> Any:
+        """Resolves the references to other parameters of a subflow in one of its parameters.
+
+        For a subflow, Flow.get_param returns a parameter containing $(flow ...) unparsed. In
+        parameter p, $(flow p) passes the value through to the parent flow and is resolved by
+        _eval_flow. Any other $(flow q) is parameter q of the same subflow: it is resolved as
+        `instance` resolves $(flow q), so a value bound by the parent container overrides the
+        subflow's own, and then the rest of the value (e.g. a $(config ...) around it) is parsed.
+        """
+
+        if not isinstance(value, str):
+            return value
+        if not {m for m in self._FLOW_REFERENCE.findall(value) if m != param_name}:
+            return value
+
+        def resolve(match: "re.Match") -> str:
+            if match.group(1) == param_name:
+                return match.group(0)
+            return str(self.eval_flow(match.group(1), match.group(0), instance, node_name))
+
+        with self._resolving_flow_parameter(flow, param_name):
+            value = self._FLOW_REFERENCE.sub(resolve, value)
+
+        if self._has_unresolved_flow_reference(value):
+            # Still passes p through to the parent flow: _eval_flow resolves it from there.
+            return value
+
+        return flow.parser.parse(param_name, value, "", flow, context=self.context)
 
 
 def get_string_from_template(template: str, task_entry: object) -> str:

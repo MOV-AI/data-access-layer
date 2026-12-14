@@ -14,6 +14,11 @@ NESTED_PARENT_FLOW_WITH_ANCESTOR_CONTAINER_PARAM = (
 NESTED_CHILD_FLOW = "test_flow_parameter_nested_child"
 NESTED_GRANDCHILD_FLOW = "test_flow_parameter_nested_grandchild"
 CHILD_FLOW = "test_flow_parameter_child"
+FLOW_REF_IN_FLOW_PARAM = "test_flow_parameter_flow_ref_in_flow_param"
+FLOW_REF_IN_FLOW_PARAM_PARENT = f"{FLOW_REF_IN_FLOW_PARAM}_parent"
+FLOW_REF_IN_FLOW_PARAM_PARENT_WITH_CONTAINER_PARAM = (
+    f"{FLOW_REF_IN_FLOW_PARAM}_parent_with_container_param"
+)
 NODE_INST = "test_node"
 CONTAINER = "child"
 FLOW_PARAMETER_FLOWS = [
@@ -28,14 +33,19 @@ FLOW_PARAMETER_FLOWS = [
     NESTED_PARENT_FLOW_WITH_ANCESTOR_CONTAINER_PARAM,
     NESTED_CHILD_FLOW,
     NESTED_GRANDCHILD_FLOW,
+    FLOW_REF_IN_FLOW_PARAM,
+    FLOW_REF_IN_FLOW_PARAM_PARENT,
+    FLOW_REF_IN_FLOW_PARAM_PARENT_WITH_CONTAINER_PARAM,
 ]
 FLOW_PARAMETER_NODES = [TEST_NODE]
+FLOW_PARAMETER_CONFIGURATIONS = ["test_flow_parameter_config"]
 
 
 @pytest.fixture()
 def flow_parameter_test_data(global_db, metadata_folder_flow_parameters):
     """Import the minimal node/flow graph needed by the flow parameter tests."""
 
+    from dal.scopes.configuration import Configuration
     from dal.scopes.flow import Flow
     from dal.scopes.node import Node
     from dal.scopes.package import Package
@@ -51,6 +61,7 @@ def flow_parameter_test_data(global_db, metadata_folder_flow_parameters):
         recursive=True,
         clean_old_data=True,
     )
+    importer.run({"Configuration": FLOW_PARAMETER_CONFIGURATIONS})
     importer.run({"Node": FLOW_PARAMETER_NODES})
     importer.run({"Flow": FLOW_PARAMETER_FLOWS})
 
@@ -67,6 +78,12 @@ def flow_parameter_test_data(global_db, metadata_folder_flow_parameters):
             Node(node_name).remove(force=True)
         except Exception:
             print(f"Failed to remove node {node_name} during cleanup.")
+
+    for config_name in FLOW_PARAMETER_CONFIGURATIONS:
+        try:
+            Configuration(config_name).remove(force=True)
+        except Exception:
+            print(f"Failed to remove configuration {config_name} during cleanup.")
 
     Package.clear_packagedata()
 
@@ -197,3 +214,108 @@ class TestFlowParameters:
         )
 
         assert params["log_description"] == "Parameter is ancestor container value"
+
+    def test_flow_parameter_can_reference_another_flow_parameter(self, flow_parameter_test_data):
+        """
+        Test that a flow parameter can reference another parameter of the same flow with
+        $(flow p), as documented, when the flow is run directly.
+        """
+        from dal.models.flow import Flow
+
+        params = Flow(FLOW_REF_IN_FLOW_PARAM).get_node_params("flow_ref_node")
+
+        assert params["log_description"] == "Parameter is derived from base value"
+
+    def test_flow_and_param_references_in_flow_parameters_are_equivalent(
+        self, flow_parameter_test_data
+    ):
+        """
+        Test that $(flow p) and $(param p) resolve the same way in a directly run flow.
+        """
+        from dal.models.flow import Flow
+
+        flow = Flow(FLOW_REF_IN_FLOW_PARAM)
+
+        assert (
+            flow.get_node_params("flow_ref_node")["log_description"]
+            == flow.get_node_params("param_ref_node")["log_description"]
+        )
+
+    def test_flow_parameter_can_nest_a_flow_reference_in_a_config_reference(
+        self, flow_parameter_test_data
+    ):
+        """
+        Test a flow parameter $(config $(flow p).key), as used by manager_mqtt's
+        smart_config_file_name, when the flow is run directly.
+        """
+        from dal.models.flow import Flow
+
+        params = Flow(FLOW_REF_IN_FLOW_PARAM).get_node_params("config_node")
+
+        assert params["log_description"] == "Parameter is smart config value"
+
+    @pytest.mark.parametrize(
+        "node_inst, expected",
+        [
+            ("flow_ref_node", "Parameter is derived from base value"),
+            ("config_node", "Parameter is smart config value"),
+        ],
+    )
+    def test_flow_reference_in_flow_parameter_uses_subflow_defaults(
+        self, flow_parameter_test_data, node_inst, expected
+    ):
+        """
+        Test that a subflow whose flow parameters use $(flow p) keeps its own values when the
+        parent does not provide them.
+        """
+        from dal.models.flow import Flow
+
+        params = Flow(FLOW_REF_IN_FLOW_PARAM_PARENT).get_node_params(f"{CONTAINER}__{node_inst}")
+
+        assert params["log_description"] == expected
+
+    def test_flow_reference_in_flow_parameter_can_be_overridden_by_parent_container(
+        self, flow_parameter_test_data
+    ):
+        """
+        Test that a value passed by the parent container overrides the subflow's own value of a
+        parameter referenced with $(flow p) in another flow parameter.
+        """
+        from dal.models.flow import Flow
+
+        params = Flow(FLOW_REF_IN_FLOW_PARAM_PARENT_WITH_CONTAINER_PARAM).get_node_params(
+            f"{CONTAINER}__flow_ref_node"
+        )
+
+        assert params["log_description"] == "Parameter is derived from container value"
+
+    @pytest.mark.parametrize(
+        "node_inst, param", [("self_ref_node", "self_ref"), ("cycle_node", "cycle_a")]
+    )
+    def test_flow_parameter_reference_cycle_raises_error(
+        self, flow_parameter_test_data, node_inst, param
+    ):
+        """
+        Test that a flow parameter referencing itself, directly or through another flow
+        parameter, raises an error in a directly run flow instead of recursing.
+        """
+        from dal.exceptions import UndefinedFlowParameterError
+        from dal.models.flow import Flow
+
+        with pytest.raises(UndefinedFlowParameterError, match="references itself"):
+            Flow(FLOW_REF_IN_FLOW_PARAM).get_node_params(node_inst)
+
+    def test_flow_parameter_reference_cycle_returns_unresolved_when_errors_disabled(
+        self, flow_parameter_test_data, monkeypatch
+    ):
+        """
+        Test that disabled validation returns a self-referencing flow parameter unresolved.
+        """
+        from dal.helpers import parsers
+        from dal.models.flow import Flow
+
+        monkeypatch.setattr(parsers, "RAISE_FLOW_VALIDATION_ERRORS", False)
+
+        params = Flow(FLOW_REF_IN_FLOW_PARAM).get_node_params("self_ref_node")
+
+        assert params["log_description"] == "Parameter is $(flow self_ref)"
