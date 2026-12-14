@@ -1,5 +1,9 @@
 # Changelog
 
+## v3.34.6
+- [BP-1988](https://movai.atlassian.net/browse/BP-1988): Node linked to start in both a flow and its subflow is launched twice and one process is never terminated
+  - Return each start node of a Flow once, also when it is linked to start by both the flow and its subflow
+
 ## v3.34.5
 - [DP-2313](https://movai.atlassian.net/browse/DP-2313): security: revoke GitHub personal access tokens leaked in data-access-layer, movai-flow and published PyPI packages
   - Delete dal/classes/authentication.py and its .gitignore entry
