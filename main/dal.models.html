@@ -1589,7 +1589,9 @@ Returns a dictionary with the following format
 <dl class="py method">
 <dt class="sig sig-object py" id="dal.models.flow.Flow.get_start_nodes">
 <span class="sig-name descname"><span class="pre">get_start_nodes</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">list</span></span></span><a class="headerlink" href="#dal.models.flow.Flow.get_start_nodes" title="Permalink to this definition"></a></dt>
-<dd><p>Returns all node instances with a link to the START node</p>
+<dd><p>Returns all node instances with a link to the START node, including those of subflows.</p>
+<p>Each node is returned once, even when it has several links to START,
+e.g. from both a flow and its subflow.</p>
 </dd></dl>
 
 <dl class="py property">
@@ -4972,7 +4974,9 @@ Returns a dictionary with the following format
 <dl class="py method">
 <dt class="sig sig-object py" id="dal.models.Flow.get_start_nodes">
 <span class="sig-name descname"><span class="pre">get_start_nodes</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">list</span></span></span><a class="headerlink" href="#dal.models.Flow.get_start_nodes" title="Permalink to this definition"></a></dt>
-<dd><p>Returns all node instances with a link to the START node</p>
+<dd><p>Returns all node instances with a link to the START node, including those of subflows.</p>
+<p>Each node is returned once, even when it has several links to START,
+e.g. from both a flow and its subflow.</p>
 </dd></dl>
 
 <dl class="py property">

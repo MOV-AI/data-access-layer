@@ -1055,7 +1055,9 @@ in current_ports from the previous_ports</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="dal.scopes.flow.Flow.get_start_nodes">
 <span class="sig-name descname"><span class="pre">get_start_nodes</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">list</span></span></span><a class="headerlink" href="#dal.scopes.flow.Flow.get_start_nodes" title="Permalink to this definition"></a></dt>
-<dd><p>List of nodes with a start port</p>
+<dd><p>List of nodes with a start port, including those of subflows.</p>
+<p>Each node is listed once, even when it has several links to start,
+e.g. from both a flow and its subflow.</p>
 </dd></dl>
 
 <dl class="py method">
