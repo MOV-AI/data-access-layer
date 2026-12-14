@@ -1,6 +1,6 @@
 # requirements for the execution of tests and packaging. Not runtime requirements.
 mock==4.0.3
 flake8==5.0.4
-pylint==2.15.6
+pylint==4.0.9
 black==22.10.0
 tox==4.*
