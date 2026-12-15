@@ -200,10 +200,10 @@ class ParamParser:
             resolution_history.append((temp_param, expression))
 
     @classmethod
-    def _references(cls, expression: str) -> list:
-        """Returns the references in an expression, sorted."""
+    def _references(cls, expression: str) -> set:
+        """Returns the distinct references in an expression."""
 
-        return sorted(match.group() for match in re.finditer(cls.__REGEX__, expression))
+        return {match.group() for match in re.finditer(cls.__REGEX__, expression)}
 
     def _format_owner(self, key: str, instance: ObjectWithName, node_name: str) -> str:
         """Format the parameter owner for parser error messages."""
@@ -451,7 +451,13 @@ class ParamParser:
                         default,
                         "Returning unresolved value.",
                     )
-                output = flow.get_param(param_name, self.context)
+                # Keep the subflow path
+                output = flow.get_param(
+                    param_name,
+                    self.context,
+                    is_subflow=len(node_name.split("__")) > 1,
+                    node_name=node_name,
+                )
             if output is None:
                 output = default
         elif cls_name in ["NodeInst", "Container"]:
@@ -648,47 +654,30 @@ class ParamParser:
 
         cls_name = type(instance).__name__
         flow = instance if cls_name == "Flow" else instance.flow
-        flow_has_param = flow.has_param(param_name)
 
-        # Check if the main flow has the parameter defined.
-        if not flow_has_param:
-            if not is_subflow or cls_name == "Container":
-                # If this is the main flow and the parameter is not defined, raise an error
-                # or
-                # If a container tried to resolve a parameter that is not defined
-                # in the main flow or itself, raise an error.
-                if RAISE_FLOW_VALIDATION_ERRORS:
-                    raise UndefinedFlowParameterError(
-                        f'Flow parameter "{param_name}" is not defined in flow "{flow.ref}"'
-                    )
-
-            value = default
+        if not is_subflow:
+            value = self._eval_flow_default(param_name, default, flow, cls_name, node_name)
         else:
-            value = flow.get_param(
-                param_name, context=self.context, is_subflow=is_subflow, node_name=node_name
-            )
-
-            # Use the default value if the flow parameter is None
-            if value is None:
-                value = default
-
-        if is_subflow:
             # instance is not in the main flow, check parent containers for the parameter value
             if cls_name not in ["NodeInst", "Container", "Flow"]:
                 msg = f'Instance type "{cls_name}" not supported'
                 raise ValueError(msg)
 
             container_name, container = self._get_parent_container(node_name_arr)
-            container_value = container.get_param(
-                param_name,
-                container_name,
-                self.context,
-                default_value=value,
-            )
-
-            # If the container has a value for the parameter, use it instead of the flow value
-            # As this value is more specific to the node instance than the flow value
-            value = value if container_value is None else container_value
+            value = None
+            if param_name in container.Parameter:
+                # A value bound by the parent container is more specific than the flow value,
+                # which is then not evaluated: it may reference parameters only the parent defines
+                value = container.get_param(param_name, container_name, self.context)
+            if value is None:
+                value = self._eval_flow_default(param_name, default, flow, cls_name, node_name)
+                container_value = container.get_param(
+                    param_name,
+                    container_name,
+                    self.context,
+                    default_value=value,
+                )
+                value = value if container_value is None else container_value
 
         # If the value is None or still contains an unresolved flow reference,
         # it means the parameter is not defined in the flow or its parent container
@@ -705,6 +694,33 @@ class ParamParser:
                 return value
 
         return value
+
+    def _eval_flow_default(
+        self, param_name: str, default: str, flow: "Flow", cls_name: str, node_name: str
+    ) -> Any:
+        """Returns the value a flow gives to one of its parameters"""
+
+        is_subflow = len(node_name.split("__")) > 1
+
+        # Check if the main flow has the parameter defined.
+        if not flow.has_param(param_name):
+            if not is_subflow or cls_name == "Container":
+                # If this is the main flow and the parameter is not defined, raise an error
+                # or
+                # If a container tried to resolve a parameter that is not defined
+                # in the main flow or itself, raise an error.
+                if RAISE_FLOW_VALIDATION_ERRORS:
+                    raise UndefinedFlowParameterError(
+                        f'Flow parameter "{param_name}" is not defined in flow "{flow.ref}"'
+                    )
+            return default
+
+        value = flow.get_param(
+            param_name, context=self.context, is_subflow=is_subflow, node_name=node_name
+        )
+
+        # Use the default value if the flow parameter is None
+        return default if value is None else value
 
     @contextmanager
     def _resolving_parameter(self, key: tuple):

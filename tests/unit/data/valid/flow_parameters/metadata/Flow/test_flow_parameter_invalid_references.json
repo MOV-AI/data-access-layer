@@ -222,6 +222,24 @@
                         }
                     }
                 },
+                "param_doubling_node": {
+                    "NodeLabel": "param_doubling_node",
+                    "Parameter": {
+                        "log_description": {
+                            "Type": "string",
+                            "Value": "$(param log_description) $(param log_description)"
+                        }
+                    },
+                    "Template": "FlowParamTestNode",
+                    "Visualization": {
+                        "x": {
+                            "Value": 0
+                        },
+                        "y": {
+                            "Value": 0
+                        }
+                    }
+                },
                 "param_falsy_node": {
                     "NodeLabel": "param_falsy_node",
                     "Parameter": {

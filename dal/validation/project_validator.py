@@ -746,11 +746,23 @@ class ProjectValidator:
                             )
 
             # Check Flow parameters
+            # In a subflow, the container that holds it in the context flow
+            parent_container = (
+                flow.get_container(node_prefix, parser_context) if node_prefix else None
+            )
             for param_key in flow_content.get("Parameter", {}):
                 if not self._is_dynamic_param(self._get_param_value(flow.Parameter, param_key)):
                     continue
+                if parent_container is not None and param_key in parent_container.Parameter:
+                    # The container binds the parameter, so the subflow value is not used here
+                    continue
                 try:
-                    flow.get_param(param_key, parser_context, is_subflow=bool(node_prefix))
+                    flow.get_param(
+                        param_key,
+                        parser_context,
+                        is_subflow=bool(node_prefix),
+                        node_name=self._join_node_path(node_prefix, param_key),
+                    )
                 except UndefinedParameterError as error:
                     if isinstance(error, UndefinedVarParameterError):
                         continue
