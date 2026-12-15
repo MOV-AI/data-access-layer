@@ -20,6 +20,8 @@ FLOW_REF_IN_FLOW_PARAM_PARENT_WITH_CONTAINER_PARAM = (
     f"{FLOW_REF_IN_FLOW_PARAM}_parent_with_container_param"
 )
 INVALID_REFERENCES_FLOW = "test_flow_parameter_invalid_references"
+CONTAINER_BINDING_CHILD_FLOW = "test_flow_parameter_container_binding_child"
+CONTAINER_BINDING_PARENT_FLOW = "test_flow_parameter_container_binding_parent"
 NODE_INST = "test_node"
 CONTAINER = "child"
 FLOW_PARAMETER_FLOWS = [
@@ -38,6 +40,8 @@ FLOW_PARAMETER_FLOWS = [
     FLOW_REF_IN_FLOW_PARAM_PARENT,
     FLOW_REF_IN_FLOW_PARAM_PARENT_WITH_CONTAINER_PARAM,
     INVALID_REFERENCES_FLOW,
+    CONTAINER_BINDING_CHILD_FLOW,
+    CONTAINER_BINDING_PARENT_FLOW,
 ]
 FLOW_PARAMETER_NODES = [TEST_NODE]
 FLOW_PARAMETER_CONFIGURATIONS = [
@@ -533,12 +537,15 @@ class TestInvalidParameterReferences:
         with pytest.raises(UndefinedParamParameterError, match="references itself"):
             _get_log_description(INVALID_REFERENCES_FLOW, node_inst)
 
-    @pytest.mark.parametrize("node_inst", ["param_self_ref_node", "param_cycle_node"])
+    @pytest.mark.parametrize(
+        "node_inst", ["param_self_ref_node", "param_cycle_node", "param_doubling_node"]
+    )
     def test_param_reference_cycle_returns_unresolved_when_errors_disabled(
         self, flow_parameter_test_data, monkeypatch, node_inst
     ):
         """
-        Test that disabled validation leaves a $(param p) reference cycle unresolved.
+        Test that disabled validation leaves a $(param p) reference cycle unresolved, also when
+        the unresolved references grow in number, as in p = "$(param p) $(param p)".
         """
         from dal.helpers import parsers
 
@@ -572,3 +579,51 @@ class TestInvalidParameterReferences:
             f"reference in Flow '{INVALID_REFERENCES_FLOW}': Invalid configuration reference "
             '"$(config test_flow_parameter_config)", expected $(config <configuration>.<key>)'
         ) in messages
+
+
+class TestContainerBindingsInSubflowParameters:
+    """Subflow parameters whose values depend on the bindings of the parent container."""
+
+    @pytest.mark.parametrize(
+        "node_inst, expected",
+        [
+            # the container binds "overridden", whose subflow value references an undefined
+            # parameter: that value is not evaluated
+            ("overridden_node", "Parameter is explicit override"),
+            # "uses_supplied" references "supplied", which only the container binds
+            ("uses_supplied_node", "Parameter is from container supplied"),
+            # "alias" reads "derived_base" with $(param ...), which references "base", bound by
+            # the container
+            ("alias_node", "Parameter is derived from container base"),
+        ],
+    )
+    def test_subflow_parameter_uses_container_bindings(
+        self, flow_parameter_test_data, node_inst, expected
+    ):
+        """
+        Test that a subflow parameter resolves with the bindings of its parent container.
+        """
+
+        assert (
+            _get_log_description(CONTAINER_BINDING_PARENT_FLOW, f"{CONTAINER}__{node_inst}")
+            == expected
+        )
+
+    def test_validator_uses_container_bindings_for_subflow_parameters(
+        self, flow_parameter_test_data
+    ):
+        """
+        Test that the flow validator resolves subflow parameters with the bindings of their
+        parent container, as at runtime, so that only the parameter neither defines is reported.
+        """
+        from dal.validation.flow_validator import FlowValidator
+
+        messages = [
+            issue.msg
+            for issue in FlowValidator(CONTAINER_BINDING_PARENT_FLOW).validate_flow().issues
+        ]
+
+        assert messages == [
+            f"Flow '{CONTAINER_BINDING_CHILD_FLOW}' parameter 'broken' has an undefined flow "
+            f"reference in Flow '{CONTAINER_BINDING_CHILD_FLOW}'"
+        ]
