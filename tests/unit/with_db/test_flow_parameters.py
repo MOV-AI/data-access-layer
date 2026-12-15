@@ -19,6 +19,7 @@ FLOW_REF_IN_FLOW_PARAM_PARENT = f"{FLOW_REF_IN_FLOW_PARAM}_parent"
 FLOW_REF_IN_FLOW_PARAM_PARENT_WITH_CONTAINER_PARAM = (
     f"{FLOW_REF_IN_FLOW_PARAM}_parent_with_container_param"
 )
+INVALID_REFERENCES_FLOW = "test_flow_parameter_invalid_references"
 NODE_INST = "test_node"
 CONTAINER = "child"
 FLOW_PARAMETER_FLOWS = [
@@ -36,9 +37,12 @@ FLOW_PARAMETER_FLOWS = [
     FLOW_REF_IN_FLOW_PARAM,
     FLOW_REF_IN_FLOW_PARAM_PARENT,
     FLOW_REF_IN_FLOW_PARAM_PARENT_WITH_CONTAINER_PARAM,
+    INVALID_REFERENCES_FLOW,
 ]
 FLOW_PARAMETER_NODES = [TEST_NODE]
-FLOW_PARAMETER_CONFIGURATIONS = ["test_flow_parameter_config"]
+FLOW_PARAMETER_CONFIGURATIONS = [
+    "test_flow_parameter_config",
+]
 
 
 @pytest.fixture()
@@ -351,3 +355,201 @@ class TestFlowParameters:
 
         with pytest.raises(UndefinedParamParameterError, match="references itself"):
             Flow(FLOW_REF_IN_FLOW_PARAM).get_node_params("param_self_ref_node")
+
+
+def _get_log_description(flow_ref: str, node_inst: str, timeout: float = 10) -> object:
+    """Returns the parsed log_description of a node instance, failing if parsing hangs."""
+
+    import threading
+
+    from dal.models.flow import Flow
+
+    result = {}
+
+    def parse():
+        try:
+            result["value"] = Flow(flow_ref).get_node_params(node_inst)["log_description"]
+        except Exception as error:  # pylint: disable=broad-except
+            result["error"] = error
+
+    thread = threading.Thread(target=parse, daemon=True)
+    thread.start()
+    thread.join(timeout)
+    assert not thread.is_alive(), f"Parsing {node_inst} did not finish in {timeout}s"
+    if "error" in result:
+        raise result["error"]
+    return result["value"]
+
+
+class TestInvalidParameterReferences:
+    """Parameter references that used to fail with a generic exception, hang or resolve silently."""
+
+    @pytest.mark.parametrize(
+        "node_inst, expected",
+        [
+            ("number_node", "Parameter is 5"),
+            ("list_node", ["a", "b"]),
+            ("bool_node", "Parameter is True"),
+        ],
+    )
+    def test_non_string_flow_parameter_values_are_resolved(
+        self, flow_parameter_test_data, node_inst, expected
+    ):
+        """
+        Test that a flow parameter whose value is stored as a number, a list or a bool resolves
+        as its string form would, instead of raising TypeError.
+        """
+
+        assert _get_log_description(INVALID_REFERENCES_FLOW, node_inst) == expected
+
+    def test_literal_with_unhashable_key_is_returned_as_string(self, flow_parameter_test_data):
+        """
+        Test that a value that looks like a Python literal but cannot be evaluated, such as a
+        dict with a list key, is returned as a string instead of raising TypeError.
+        """
+
+        assert _get_log_description(INVALID_REFERENCES_FLOW, "unhashable_literal_node") == (
+            "{[1]: 2}"
+        )
+
+    @pytest.mark.parametrize(
+        "node_inst, match",
+        [
+            ("config_without_key_node", "expected \\$\\(config <configuration>.<key>\\)"),
+            ("var_without_name_node", "expected \\$\\(var <scope>.<name>\\)"),
+            ("var_invalid_scope_node", '"robto" is not a valid scope'),
+        ],
+    )
+    def test_malformed_reference_raises_error(self, flow_parameter_test_data, node_inst, match):
+        """
+        Test that a malformed reference raises InvalidParameterReferenceError instead of being
+        logged and left unresolved, or raising a generic exception.
+        """
+        from dal.exceptions import InvalidParameterReferenceError
+
+        with pytest.raises(InvalidParameterReferenceError, match=match):
+            _get_log_description(INVALID_REFERENCES_FLOW, node_inst)
+
+    @pytest.mark.parametrize(
+        "node_inst, message",
+        [
+            (
+                "config_missing_parent_node",
+                '"missing.child" is not defined in configuration "test_flow_parameter_config": '
+                'the configuration has no key "missing"',
+            ),
+            (
+                "config_missing_key_node",
+                '"configurations.missing" is not defined in configuration '
+                '"test_flow_parameter_config": "configurations" has no key "missing"',
+            ),
+            (
+                "config_key_below_scalar_node",
+                '"configurations.port.number" is not defined in configuration '
+                '"test_flow_parameter_config": "configurations.port" is the value 1883, '
+                "not a group of keys",
+            ),
+            (
+                "config_key_below_empty_node",
+                '"configurations.empty.child" is not defined in configuration '
+                '"test_flow_parameter_config": "configurations.empty" is empty, '
+                "not a group of keys",
+            ),
+        ],
+    )
+    def test_undefined_config_key_raises_error(self, flow_parameter_test_data, node_inst, message):
+        """
+        Test that: a config reference to:
+        -  a missing key
+        -  a key below a value that is not a group of keys
+
+        raises UndefinedConfigParameterError, explaining which part of the configuration is wrong,
+        instead of resolving to None or raising a generic exception.
+        """
+        from dal.exceptions import UndefinedConfigParameterError
+
+        with pytest.raises(UndefinedConfigParameterError) as error:
+            _get_log_description(INVALID_REFERENCES_FLOW, node_inst)
+
+        assert error.value.message == message
+
+    @pytest.mark.parametrize(
+        "node_inst",
+        [
+            "config_missing_parent_node",
+            "config_missing_key_node",
+            "config_key_below_scalar_node",
+            "config_key_below_empty_node",
+        ],
+    )
+    def test_undefined_config_key_uses_none_when_errors_disabled(
+        self, flow_parameter_test_data, monkeypatch, node_inst
+    ):
+        """
+        Test that disabled validation keeps the old None value of an undefined config key.
+        """
+        from dal.helpers import parsers
+
+        monkeypatch.setattr(parsers, "RAISE_FLOW_VALIDATION_ERRORS", False)
+
+        assert _get_log_description(INVALID_REFERENCES_FLOW, node_inst) == "Parameter is None"
+
+    def test_config_key_with_null_value_resolves_to_none(self, flow_parameter_test_data):
+        """
+        Test that a config key that exists with an empty value is not reported as undefined.
+        """
+
+        assert _get_log_description(INVALID_REFERENCES_FLOW, "config_null_value_node") == (
+            "Parameter is None"
+        )
+
+    @pytest.mark.parametrize(
+        "value, expected", [(0, "Parameter is 0"), (False, "Parameter is False")]
+    )
+    def test_falsy_var_value_is_resolved(self, flow_parameter_test_data, value, expected):
+        """
+        Test that a var set to a falsy value resolves to it instead of being reported as
+        undefined.
+        """
+        from dal.models.var import Var
+
+        var = Var("robot")
+        var.flow_param_test_falsy = value
+        try:
+            assert _get_log_description(INVALID_REFERENCES_FLOW, "var_falsy_node") == expected
+        finally:
+            var.delete("flow_param_test_falsy")
+
+    @pytest.mark.parametrize("node_inst", ["param_self_ref_node", "param_cycle_node"])
+    def test_param_reference_cycle_raises_error(self, flow_parameter_test_data, node_inst):
+        """
+        Test that a node instance parameter referencing itself with $(param p), directly or
+        through another parameter, raises an error instead of RecursionError.
+        """
+        from dal.exceptions import UndefinedParamParameterError
+
+        with pytest.raises(UndefinedParamParameterError, match="references itself"):
+            _get_log_description(INVALID_REFERENCES_FLOW, node_inst)
+
+    @pytest.mark.parametrize("node_inst", ["param_self_ref_node", "param_cycle_node"])
+    def test_param_reference_cycle_returns_unresolved_when_errors_disabled(
+        self, flow_parameter_test_data, monkeypatch, node_inst
+    ):
+        """
+        Test that disabled validation leaves a $(param p) reference cycle unresolved.
+        """
+        from dal.helpers import parsers
+
+        monkeypatch.setattr(parsers, "RAISE_FLOW_VALIDATION_ERRORS", False)
+
+        assert "$(param " in _get_log_description(INVALID_REFERENCES_FLOW, node_inst)
+
+    def test_repeated_and_chained_param_references_are_not_cycles(self, flow_parameter_test_data):
+        """
+        Test that a parameter referenced twice, or through another parameter, is not reported as
+        a reference cycle.
+        """
+
+        assert _get_log_description(INVALID_REFERENCES_FLOW, "param_chain_node") == (
+            "Parameter is chained and chained"
+        )

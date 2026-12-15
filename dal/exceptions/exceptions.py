@@ -84,6 +84,10 @@ class UndefinedParamParameterError(UndefinedParameterError):
     """Raised when a $(param ...) reference targets an undefined param parameter."""
 
 
+class InvalidParameterReferenceError(UndefinedParameterError):
+    """Raised when a parameter reference is malformed, e.g. $(config name) without a key."""
+
+
 # Git Errors
 # ----------------------------------------------------------------------------
 class GitException(DalException):

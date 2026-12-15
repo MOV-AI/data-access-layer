@@ -12,6 +12,7 @@ from dal.scopes.node import Node
 from dal.scopes.scope import Scope
 from dal.models.flow import Flow as ModelFlow
 from dal.exceptions import (
+    InvalidParameterReferenceError,
     UndefinedConfigParameterError,
     UndefinedFlowParameterError,
     UndefinedParameterError,
@@ -645,11 +646,6 @@ class ProjectValidator:
                                 self._join_node_path(node_prefix, container_name),
                                 parser_context,
                             )
-                        except AttributeError as error:
-                            if self._is_no_attribute_flow_error(error):
-                                # Known false positive from parser context, ignore it
-                                continue
-                            raise
                         except UndefinedParameterError as error:
                             if isinstance(error, UndefinedVarParameterError):
                                 # Flow vars are runtime-scoped and can be created by nodes during execution;
@@ -712,11 +708,6 @@ class ProjectValidator:
                                 self._join_node_path(node_prefix, node_inst_name),
                                 parser_context,
                             )
-                        except AttributeError as error:
-                            if self._is_no_attribute_flow_error(error):
-                                # Known false positive from parser context, ignore it
-                                continue
-                            raise
                         except UndefinedParameterError as error:
                             if isinstance(error, UndefinedVarParameterError):
                                 continue
@@ -760,11 +751,6 @@ class ProjectValidator:
                     continue
                 try:
                     flow.get_param(param_key, parser_context, is_subflow=bool(node_prefix))
-                except AttributeError as error:
-                    if self._is_no_attribute_flow_error(error):
-                        # Known false positive from parser context, ignore it
-                        continue
-                    raise
                 except UndefinedParameterError as error:
                     if isinstance(error, UndefinedVarParameterError):
                         continue
@@ -814,12 +800,25 @@ class ProjectValidator:
             else ""
         )
 
+        if isinstance(error, InvalidParameterReferenceError):
+            msg = (
+                f"{owner_type} '{owner_name}' parameter '{param_key}' has an "
+                f"invalid reference in Flow '{flow_ref}': {error.message}{details}"
+            )
+        else:
+            # A config reference can fail for several reasons (missing configuration, invalid
+            # YAML, missing key), so the reason is part of the message
+            reason = (
+                f": {error.message}" if isinstance(error, UndefinedConfigParameterError) else ""
+            )
+            msg = (
+                f"{owner_type} '{owner_name}' parameter '{param_key}' has an "
+                f"undefined {reference_type} reference in Flow '{flow_ref}'{reason}{details}"
+            )
+
         return MissingReferencedParameter(
             json_path=json_path or f"{flow_ref}.json",
-            msg=(
-                f"{owner_type} '{owner_name}' parameter '{param_key}' has an "
-                f"undefined {reference_type} reference in Flow '{flow_ref}'{details}"
-            ),
+            msg=msg,
             line_start=line_start,
             document_type=document_type,
             document_name=document_name or flow_ref,
@@ -922,17 +921,6 @@ class ProjectValidator:
         except Exception as e:
             LOGGER.error(f"Error checking flow {flow_ref}: {e}")
         return flow_issues
-
-    @staticmethod
-    def _is_no_attribute_flow_error(error: AttributeError) -> bool:
-        """Return whether this is the known Flow parser context issue.
-
-        These issues occur when analyzing a flow independently that is only used as a subflow
-        This could cause parameters that are intended to reference the parent flow to be flagged as invalid,
-        even though they are valid in the context of the parent flow.
-        """
-
-        return str(error) == "No attribute flow"
 
     def _check_flow_links(self, flow_ref: str) -> List[ProjIssue]:
         """

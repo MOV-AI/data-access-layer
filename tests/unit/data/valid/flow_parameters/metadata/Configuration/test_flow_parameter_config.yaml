@@ -1,2 +1,4 @@
 configurations:
   smart: smart config value
+  port: 1883
+  empty:

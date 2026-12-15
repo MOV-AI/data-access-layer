@@ -10,6 +10,7 @@
 import ast
 import re
 import os
+import yaml
 from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import TYPE_CHECKING, Any, Optional, Protocol, Union, cast, Tuple
@@ -18,6 +19,7 @@ from movai_core_shared.logger import Log
 
 from movai_core_shared.envvars import RAISE_FLOW_VALIDATION_ERRORS
 from dal.exceptions import (
+    InvalidParameterReferenceError,
     UndefinedParameterError,
     UndefinedFlowParameterError,
     UndefinedConfigParameterError,
@@ -50,9 +52,8 @@ class ParamParser:
     # Only set inside memoize_flow_resolution(); a ContextVar keeps it out of
     # runtime parsing happening in other threads while a validation runs
     _flow_resolution_memo = ContextVar("flow_resolution_memo", default=None)
-    # (flow ref, parameter name) of the flow parameters being resolved for a $(flow ...) found in
-    # another flow parameter of the same flow, to report a reference cycle instead of recursing
-    _flow_parameters_in_resolution = ContextVar("flow_parameters_in_resolution", default=())
+    # Keys of the parameters being resolved, to report a reference cycle instead of recursing
+    _parameters_in_resolution = ContextVar("parameters_in_resolution", default=())
 
     __REGEX__ = r"\$\((param|config|var|flow)[^$)]+\)"
 
@@ -122,6 +123,16 @@ class ParamParser:
             self._validation_disabled_warning_logs.add(message)
         self.logger.warning("VALIDATION ERRORS DISABLED: %s", message)
 
+    def _reference_error(
+        self, error_cls: type, message: str, fallback: Any, fallback_desc: str
+    ) -> Any:
+        """Raises error_cls, or returns fallback when validation errors are disabled."""
+
+        if RAISE_FLOW_VALIDATION_ERRORS:
+            raise error_cls(message)
+        self._log_validation_disabled_warning(f"{message}. {fallback_desc}")
+        return fallback
+
     def parse(
         self,
         key: str,
@@ -144,6 +155,11 @@ class ParamParser:
         Returns:
             output (str): the parameter value after evaluation
         """
+
+        # Parameter values may be stored as any JSON type,
+        # parse them as their string form, as node instance and container parameters are
+        if not isinstance(expression, str):
+            expression = str(expression)
 
         # support env vars
         expression = os.path.expandvars(expression)
@@ -169,17 +185,25 @@ class ParamParser:
                     )
                 raise
 
-            if expression == temp_param:
+            # Stop when nothing changed, or when the same references are left: the next pass would
+            # resolve them to the same values again and would grow forever.
+            if expression == temp_param or self._references(expression) == self._references(
+                temp_param
+            ):
                 try:
                     # try to eval str as python literal ex.: "[1,2,3,4]"
                     return ast.literal_eval(expression)
 
-                except (ValueError, SyntaxError):
+                except (ValueError, SyntaxError, TypeError):
                     return expression
 
             resolution_history.append((temp_param, expression))
 
-        return expression
+    @classmethod
+    def _references(cls, expression: str) -> list:
+        """Returns the references in an expression, sorted."""
+
+        return sorted(match.group() for match in re.finditer(cls.__REGEX__, expression))
 
     def _format_owner(self, key: str, instance: ObjectWithName, node_name: str) -> str:
         """Format the parameter owner for parser error messages."""
@@ -276,7 +300,7 @@ class ParamParser:
 
         return str(output)
 
-    def eval_config(self, _config: str, *__):
+    def eval_config(self, _config: str, expression: str, *__):
         """
         Returns the config expression evaluated
             $(<contex> <configuration name>.<parameter reference>)
@@ -284,6 +308,8 @@ class ParamParser:
 
         Parameters:
             _config (str): <configuration name>.<parameter reference>
+            expression (str): the whole reference, returned unresolved when it is malformed
+                and validation errors are disabled
 
         Returns:
             output (any): the expression evaluated
@@ -291,7 +317,16 @@ class ParamParser:
 
         from dal.models.scopestree import scopes
 
-        _config_name, _config_param = _config.split(".", 1)
+        _config_name, _, _config_param = _config.partition(".")
+        if not _config_name or not _config_param:
+            return self._reference_error(
+                InvalidParameterReferenceError,
+                f'Invalid configuration reference "{expression}", '
+                f"expected $(config <configuration>.<key>)",
+                expression,
+                "Returning unresolved value.",
+            )
+
         try:
             obj = cast("Configuration", scopes.from_path(_config_name, scope="Configuration"))
 
@@ -307,9 +342,71 @@ class ParamParser:
 
                 return None
 
-        output = obj.get_param(_config_param)
+        try:
+            config = obj.get_value()
+        except yaml.YAMLError as exc:
+            error = self._describe_yaml_error(exc)
+            return self._reference_error(
+                UndefinedConfigParameterError,
+                f'Configuration "{_config_name}" is not valid YAML: {error}',
+                None,
+                "Using None.",
+            )
+
+        output, reason = self._read_config_key(config, _config_param)
+        if reason:
+            return self._reference_error(
+                UndefinedConfigParameterError,
+                f'"{_config_param}" is not defined in configuration "{_config_name}": {reason}',
+                None,
+                "Using None.",
+            )
 
         return output
+
+    @classmethod
+    def _read_config_key(cls, config: Any, key: str) -> Tuple[Any, Optional[str]]:
+        """Returns the value of a key in the format a.b.c, and why it is not defined, if it isn't.
+
+        Only mappings are walked: a key below a scalar or a list is not defined.
+        """
+
+        fields = key.split(".")
+        for index, field in enumerate(fields):
+            parent = ".".join(fields[:index])
+            owner = f'"{parent}"' if parent else "the configuration"
+            if not isinstance(config, dict):
+                return None, f"{owner} {cls._describe_config_value(config)}, not a group of keys"
+            if field not in config:
+                return None, f'{owner} has no key "{field}"'
+            config = config[field]
+
+        return config, None
+
+    @staticmethod
+    def _describe_yaml_error(error: Exception) -> str:
+        """Describes a YAML parsing error in one line, with its position when known."""
+
+        problem = getattr(error, "problem", None)
+        mark = getattr(error, "problem_mark", None)
+        if not problem:
+            return " ".join(str(error).split())
+        if mark is None:
+            return problem
+        return f"{problem} (line {mark.line + 1}, column {mark.column + 1})"
+
+    @staticmethod
+    def _describe_config_value(value: Any) -> str:
+        """Describes a configuration value that keys cannot be read from."""
+
+        if value is None:
+            return "is empty"
+        if isinstance(value, list):
+            return "is a list"
+        shown = repr(value) if isinstance(value, str) else str(value)
+        if len(shown) > 40:
+            shown = f"{shown[:37]}..."
+        return f"is the value {shown}"
 
     def eval_param(
         self,
@@ -340,44 +437,49 @@ class ParamParser:
             flow = cast("Flow", instance)
             kind = "Flow parameter" if error_cls is UndefinedFlowParameterError else "Parameter"
             if not flow.has_param(param_name):
-                if RAISE_FLOW_VALIDATION_ERRORS:
-                    raise error_cls(f'{kind} "{param_name}" is not defined in flow "{flow.ref}"')
-                else:
-                    self._log_validation_disabled_warning(
-                        f'{kind} "{param_name}" is not defined in flow "{flow.ref}". '
-                        f"Using default value."
-                    )
-                    return default
-            with self._resolving_flow_parameter(flow, param_name) as resolving:
+                return self._reference_error(
+                    error_cls,
+                    f'{kind} "{param_name}" is not defined in flow "{flow.ref}"',
+                    default,
+                    "Using default value.",
+                )
+            with self._resolving_parameter(("Flow", flow.ref, param_name)) as resolving:
                 if not resolving:
-                    message = f'{kind} "{param_name}" of flow "{flow.ref}" references itself'
-                    if RAISE_FLOW_VALIDATION_ERRORS:
-                        raise error_cls(message)
-                    self._log_validation_disabled_warning(f"{message}. Returning unresolved value.")
-                    return default
+                    return self._reference_error(
+                        error_cls,
+                        f'{kind} "{param_name}" of flow "{flow.ref}" references itself',
+                        default,
+                        "Returning unresolved value.",
+                    )
                 output = flow.get_param(param_name, self.context)
             if output is None:
                 output = default
         elif cls_name in ["NodeInst", "Container"]:
             if not instance.has_param(param_name, node_name, self.context):
-                if RAISE_FLOW_VALIDATION_ERRORS:
-                    raise UndefinedParamParameterError(
-                        f'Parameter "{param_name}" is not defined in '
-                        f'"{node_name}" of flow "{instance.flow.ref}"'
+                return self._reference_error(
+                    UndefinedParamParameterError,
+                    f'Parameter "{param_name}" is not defined in '
+                    f'"{node_name}" of flow "{instance.flow.ref}"',
+                    default,
+                    "Using default value.",
+                )
+            resolution_key = (cls_name, instance.flow.ref, self.context, node_name, param_name)
+            with self._resolving_parameter(resolution_key) as resolving:
+                if not resolving:
+                    return self._reference_error(
+                        UndefinedParamParameterError,
+                        f'Parameter "{param_name}" of "{node_name}" in flow '
+                        f'"{instance.flow.ref}" references itself',
+                        default,
+                        "Returning unresolved value.",
                     )
-                else:
-                    self._log_validation_disabled_warning(
-                        f'Parameter "{param_name}" is not defined in "{node_name}" '
-                        f'of flow "{instance.flow.ref}". Using default value.'
-                    )
-                    return default
-            output = instance.get_param(param_name, node_name, self.context) or default
+                output = instance.get_param(param_name, node_name, self.context) or default
         else:
             raise ValueError(f'Instance type "{cls_name}" not supported')
 
         return output
 
-    def eval_var(self, reference: str, *__) -> Any:
+    def eval_var(self, reference: str, expression: str, *__) -> Any:
         """
         Returns the var expression evaluated
             ex.: $(var robot.name)
@@ -385,22 +487,51 @@ class ParamParser:
             Parameters:
                 reference (str): reference to
                  a parameter  <fleet or robot>.<parameter reference>
+                expression (str): the whole reference, returned unresolved when it is
+                    malformed and validation errors are disabled
 
             Returns:
                 output (any): the expression evaluated
         """
 
-        from dal.models.var import Var
+        from dal.models.var import SCOPES, Var
         from dal.movaidb import MovaiDB
 
-        context, param_name, *__ = reference.split(".")
+        context, _, param_name = reference.partition(".")
+        # only the first field after the scope names the var, as before
+        param_name = param_name.split(".")[0]
+        if not context or not param_name:
+            return self._reference_error(
+                InvalidParameterReferenceError,
+                f'Invalid var reference "{expression}", expected $(var <scope>.<name>)',
+                expression,
+                "Returning unresolved value.",
+            )
+        if context.lower() not in SCOPES:
+            return self._reference_error(
+                InvalidParameterReferenceError,
+                f'Invalid var reference "{expression}": "{context}" is not a valid scope, '
+                f"choose between: {', '.join(SCOPES)}",
+                expression,
+                "Returning unresolved value.",
+            )
+
         robot_name = ""
         if context == "fleet":
-            robot_name = list(MovaiDB("local").get({"Robot": "*"})["Robot"].keys())[0]
+            robots = (MovaiDB("local").get({"Robot": "*"}) or {}).get("Robot") or {}
+            if not robots:
+                return self._reference_error(
+                    UndefinedVarParameterError,
+                    f'Cannot read fleet var "{param_name}": no robot is defined locally',
+                    None,
+                    "Using None.",
+                )
+            robot_name = next(iter(robots))
 
         output = Var(context, robot_name).get(param_name)
 
-        if not output:
+        # A var set to a falsy value such as 0 or False is defined
+        if output is None:
             if RAISE_FLOW_VALIDATION_ERRORS:
                 raise UndefinedVarParameterError(
                     f'"{param_name}" does not exist in Var "{context}"'
@@ -456,7 +587,7 @@ class ParamParser:
                     param_name, default, instance, node_name, error_cls=UndefinedFlowParameterError
                 )
             # $(flow p) in a parameter of a subflow: resolved as the node at node_name resolves it
-            with self._resolving_flow_parameter(instance, param_name) as resolving:
+            with self._resolving_parameter(("Flow", instance.ref, param_name)) as resolving:
                 if not resolving:
                     message = (
                         f'Flow parameter "{param_name}" of flow "{instance.ref}" references itself'
@@ -572,24 +703,24 @@ class ParamParser:
         return value
 
     @contextmanager
-    def _resolving_flow_parameter(self, flow: "Flow", param_name: str):
-        """Marks a flow parameter as being resolved while in the block.
-        Detects if the flow parameter references itself, directly or indirectly,
+    def _resolving_parameter(self, key: tuple):
+        """Marks a parameter as being resolved while in the block.
+        Detects if the parameter references itself, directly or indirectly,
         to prevent infinite recursion and raise a relevant error if detected rather than RecursionError.
 
         Yields False, without marking it, if it already is: the parameter references itself,
-        directly or through other flow parameters.
+        directly or through other parameters.
         """
 
-        in_resolution = self._flow_parameters_in_resolution.get()
-        if (flow.ref, param_name) in in_resolution:
+        in_resolution = self._parameters_in_resolution.get()
+        if key in in_resolution:
             yield False
             return
-        token = self._flow_parameters_in_resolution.set(in_resolution + ((flow.ref, param_name),))
+        token = self._parameters_in_resolution.set(in_resolution + (key,))
         try:
             yield True
         finally:
-            self._flow_parameters_in_resolution.reset(token)
+            self._parameters_in_resolution.reset(token)
 
 
 def get_string_from_template(template: str, task_entry: object) -> str:

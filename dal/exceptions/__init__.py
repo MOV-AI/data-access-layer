@@ -28,6 +28,7 @@ from .exceptions import (
     UndefinedConfigParameterError,
     UndefinedVarParameterError,
     UndefinedParamParameterError,
+    InvalidParameterReferenceError,
 )
 
 __all__ = [
@@ -51,4 +52,5 @@ __all__ = [
     "UndefinedConfigParameterError",
     "UndefinedVarParameterError",
     "UndefinedParamParameterError",
+    "InvalidParameterReferenceError",
 ]
