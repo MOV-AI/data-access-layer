@@ -222,6 +222,32 @@
                         }
                     }
                 },
+                "param_falsy_node": {
+                    "NodeLabel": "param_falsy_node",
+                    "Parameter": {
+                        "log_description": {
+                            "Type": "string",
+                            "Value": "Parameter is $(param zero) and $(param off)"
+                        },
+                        "off": {
+                            "Type": "string",
+                            "Value": "False"
+                        },
+                        "zero": {
+                            "Type": "string",
+                            "Value": "0"
+                        }
+                    },
+                    "Template": "FlowParamTestNode",
+                    "Visualization": {
+                        "x": {
+                            "Value": 0
+                        },
+                        "y": {
+                            "Value": 0
+                        }
+                    }
+                },
                 "param_self_ref_node": {
                     "NodeLabel": "param_self_ref_node",
                     "Parameter": {

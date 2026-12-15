@@ -473,7 +473,10 @@ class ParamParser:
                         default,
                         "Returning unresolved value.",
                     )
-                output = instance.get_param(param_name, node_name, self.context) or default
+                output = instance.get_param(param_name, node_name, self.context)
+            # A parameter set to a falsy value such as 0 or False is defined
+            if output is None:
+                output = default
         else:
             raise ValueError(f'Instance type "{cls_name}" not supported')
 
@@ -498,6 +501,8 @@ class ParamParser:
         from dal.movaidb import MovaiDB
 
         context, _, param_name = reference.partition(".")
+        # scopes are case-insensitive, as in Var
+        context = context.lower()
         # only the first field after the scope names the var, as before
         param_name = param_name.split(".")[0]
         if not context or not param_name:
@@ -507,7 +512,7 @@ class ParamParser:
                 expression,
                 "Returning unresolved value.",
             )
-        if context.lower() not in SCOPES:
+        if context not in SCOPES:
             return self._reference_error(
                 InvalidParameterReferenceError,
                 f'Invalid var reference "{expression}": "{context}" is not a valid scope, '
@@ -589,13 +594,12 @@ class ParamParser:
             # $(flow p) in a parameter of a subflow: resolved as the node at node_name resolves it
             with self._resolving_parameter(("Flow", instance.ref, param_name)) as resolving:
                 if not resolving:
-                    message = (
-                        f'Flow parameter "{param_name}" of flow "{instance.ref}" references itself'
+                    return self._reference_error(
+                        UndefinedFlowParameterError,
+                        f'Flow parameter "{param_name}" of flow "{instance.ref}" references itself',
+                        default,
+                        "Returning unresolved value.",
                     )
-                    if RAISE_FLOW_VALIDATION_ERRORS:
-                        raise UndefinedFlowParameterError(message)
-                    self._log_validation_disabled_warning(f"{message}. Returning unresolved value.")
-                    return default
                 return self._eval_flow(param_name, default, instance, node_name)
 
         # Ensure that flow resolution memoization is initialized

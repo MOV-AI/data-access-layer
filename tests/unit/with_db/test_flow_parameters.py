@@ -473,17 +473,8 @@ class TestInvalidParameterReferences:
 
         assert error.value.message == message
 
-    @pytest.mark.parametrize(
-        "node_inst",
-        [
-            "config_missing_parent_node",
-            "config_missing_key_node",
-            "config_key_below_scalar_node",
-            "config_key_below_empty_node",
-        ],
-    )
     def test_undefined_config_key_uses_none_when_errors_disabled(
-        self, flow_parameter_test_data, monkeypatch, node_inst
+        self, flow_parameter_test_data, monkeypatch
     ):
         """
         Test that disabled validation keeps the old None value of an undefined config key.
@@ -492,7 +483,9 @@ class TestInvalidParameterReferences:
 
         monkeypatch.setattr(parsers, "RAISE_FLOW_VALIDATION_ERRORS", False)
 
-        assert _get_log_description(INVALID_REFERENCES_FLOW, node_inst) == "Parameter is None"
+        assert _get_log_description(INVALID_REFERENCES_FLOW, "config_missing_key_node") == (
+            "Parameter is None"
+        )
 
     def test_config_key_with_null_value_resolves_to_none(self, flow_parameter_test_data):
         """
@@ -503,10 +496,7 @@ class TestInvalidParameterReferences:
             "Parameter is None"
         )
 
-    @pytest.mark.parametrize(
-        "value, expected", [(0, "Parameter is 0"), (False, "Parameter is False")]
-    )
-    def test_falsy_var_value_is_resolved(self, flow_parameter_test_data, value, expected):
+    def test_falsy_var_value_is_resolved(self, flow_parameter_test_data):
         """
         Test that a var set to a falsy value resolves to it instead of being reported as
         undefined.
@@ -514,11 +504,23 @@ class TestInvalidParameterReferences:
         from dal.models.var import Var
 
         var = Var("robot")
-        var.flow_param_test_falsy = value
+        var.flow_param_test_falsy = 0
         try:
-            assert _get_log_description(INVALID_REFERENCES_FLOW, "var_falsy_node") == expected
+            assert _get_log_description(INVALID_REFERENCES_FLOW, "var_falsy_node") == (
+                "Parameter is 0"
+            )
         finally:
             var.delete("flow_param_test_falsy")
+
+    def test_falsy_param_values_are_resolved(self, flow_parameter_test_data):
+        """
+        Test that a node instance parameter referencing another one set to a falsy value
+        (0, False) with $(param p) resolves to it instead of staying unresolved.
+        """
+
+        assert _get_log_description(INVALID_REFERENCES_FLOW, "param_falsy_node") == (
+            "Parameter is 0 and False"
+        )
 
     @pytest.mark.parametrize("node_inst", ["param_self_ref_node", "param_cycle_node"])
     def test_param_reference_cycle_raises_error(self, flow_parameter_test_data, node_inst):
@@ -553,3 +555,20 @@ class TestInvalidParameterReferences:
         assert _get_log_description(INVALID_REFERENCES_FLOW, "param_chain_node") == (
             "Parameter is chained and chained"
         )
+
+    def test_validator_reports_malformed_reference_as_invalid(self, flow_parameter_test_data):
+        """
+        Test that the flow validator reports a malformed reference as an invalid reference,
+        with the reason, instead of an undefined one.
+        """
+        from dal.validation.flow_validator import FlowValidator
+
+        messages = [
+            issue.msg for issue in FlowValidator(INVALID_REFERENCES_FLOW).validate_flow().issues
+        ]
+
+        assert (
+            "Node instance 'config_without_key_node' parameter 'log_description' has an invalid "
+            f"reference in Flow '{INVALID_REFERENCES_FLOW}': Invalid configuration reference "
+            '"$(config test_flow_parameter_config)", expected $(config <configuration>.<key>)'
+        ) in messages

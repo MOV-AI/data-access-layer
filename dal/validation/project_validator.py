@@ -806,8 +806,6 @@ class ProjectValidator:
                 f"invalid reference in Flow '{flow_ref}': {error.message}{details}"
             )
         else:
-            # A config reference can fail for several reasons (missing configuration, invalid
-            # YAML, missing key), so the reason is part of the message
             reason = (
                 f": {error.message}" if isinstance(error, UndefinedConfigParameterError) else ""
             )
