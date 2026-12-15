@@ -753,7 +753,9 @@ class ProjectValidator:
             for param_key in flow_content.get("Parameter", {}):
                 if not self._is_dynamic_param(self._get_param_value(flow.Parameter, param_key)):
                     continue
-                if parent_container is not None and param_key in parent_container.Parameter:
+                if self._is_bound_by_container(
+                    parent_container, param_key, node_prefix, parser_context
+                ):
                     # The container binds the parameter, so the subflow value is not used here
                     continue
                 try:
@@ -761,7 +763,7 @@ class ProjectValidator:
                         param_key,
                         parser_context,
                         is_subflow=bool(node_prefix),
-                        node_name=self._join_node_path(node_prefix, param_key),
+                        node_name=self._join_node_path(node_prefix, ""),
                     )
                 except UndefinedParameterError as error:
                     if isinstance(error, UndefinedVarParameterError):
@@ -784,6 +786,24 @@ class ProjectValidator:
         except Exception as e:
             LOGGER.error(f"Error checking flow parameters in flow '{flow_ref}': {e}")
             return flow_issues
+
+    @staticmethod
+    def _is_bound_by_container(
+        container: Optional[object], param_key: str, container_name: str, context: str
+    ) -> bool:
+        """Returns whether a container binds a parameter of its subflow to a value, so that the
+        subflow value is not used, as at runtime (see ParamParser.container_binding).
+        """
+        from dal.helpers.parsers import ParamParser
+
+        if container is None:
+            return False
+        try:
+            binding = ParamParser.container_binding(container, param_key, container_name, context)
+            return binding is not None
+        except UndefinedParameterError:
+            # The binding is checked with the containers of the context flow
+            return True
 
     def _make_missing_parameter_issue(
         self,

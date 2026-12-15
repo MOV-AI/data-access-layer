@@ -12,6 +12,9 @@
                         "derived": {
                             "Value": "explicit override"
                         },
+                        "none_bound": {
+                            "Value": "None"
+                        },
                         "overridden": {
                             "Value": "explicit override"
                         },
@@ -39,6 +42,18 @@
             },
             "Layers": {},
             "Links": {},
+            "Parameter": {
+                "api__version": {
+                    "Description": "",
+                    "Type": "string",
+                    "Value": "$(flow parent_base)"
+                },
+                "parent_base": {
+                    "Description": "",
+                    "Type": "string",
+                    "Value": "parent base"
+                }
+            },
             "User": "",
             "Version": "",
             "VersionDelta": {}

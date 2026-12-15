@@ -561,6 +561,19 @@ class ParamParser:
 
         return isinstance(value, str) and re.search(r"\$\(flow\s+[\w\.-]+\)", value) is not None
 
+    @staticmethod
+    def container_binding(
+        container: "Container", param_name: str, container_name: str, context: str
+    ) -> Any:
+        """Returns the value a container binds a parameter of its subflow to, or None when the
+        subflow value is kept: the container does not bind it, or binds it to a value that
+        resolves to None, such as "None".
+        """
+
+        if param_name not in container.Parameter:
+            return None
+        return container.get_param(param_name, container_name, context)
+
     def _get_parent_container(self, node_name_arr: list) -> Tuple[str, "Container"]:
         """Returns the nearest parent container for a node path."""
 
@@ -664,11 +677,8 @@ class ParamParser:
                 raise ValueError(msg)
 
             container_name, container = self._get_parent_container(node_name_arr)
-            value = None
-            if param_name in container.Parameter:
-                # A value bound by the parent container is more specific than the flow value,
-                # which is then not evaluated: it may reference parameters only the parent defines
-                value = container.get_param(param_name, container_name, self.context)
+            # A value bound by the parent container is more specific than the flow value
+            value = self.container_binding(container, param_name, container_name, self.context)
             if value is None:
                 value = self._eval_flow_default(param_name, default, flow, cls_name, node_name)
                 container_value = container.get_param(

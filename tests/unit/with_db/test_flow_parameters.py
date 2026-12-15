@@ -614,7 +614,8 @@ class TestContainerBindingsInSubflowParameters:
     ):
         """
         Test that the flow validator resolves subflow parameters with the bindings of their
-        parent container, as at runtime, so that only the parameter neither defines is reported.
+        parent container, as at runtime, so that only the parameters that would fail at runtime
+        are reported, including parameter names with "__", in the subflow and the parent.
         """
         from dal.validation.flow_validator import FlowValidator
 
@@ -625,5 +626,9 @@ class TestContainerBindingsInSubflowParameters:
 
         assert messages == [
             f"Flow '{CONTAINER_BINDING_CHILD_FLOW}' parameter 'broken' has an undefined flow "
-            f"reference in Flow '{CONTAINER_BINDING_CHILD_FLOW}'"
+            f"reference in Flow '{CONTAINER_BINDING_CHILD_FLOW}'",
+            # bound to "None" by the container, which keeps the subflow value
+            f"Flow '{CONTAINER_BINDING_CHILD_FLOW}' parameter 'none_bound' has an undefined config "
+            f"reference in Flow '{CONTAINER_BINDING_CHILD_FLOW}': Configuration "
+            "missing_configuration does not exist",
         ]

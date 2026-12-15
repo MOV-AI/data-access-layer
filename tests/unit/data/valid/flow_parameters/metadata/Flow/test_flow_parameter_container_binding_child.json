@@ -111,6 +111,16 @@
                     "Type": "string",
                     "Value": "derived from $(flow base)"
                 },
+                "nested__name": {
+                    "Description": "",
+                    "Type": "string",
+                    "Value": "derived from $(flow base)"
+                },
+                "none_bound": {
+                    "Description": "",
+                    "Type": "string",
+                    "Value": "$(config missing_configuration.key)"
+                },
                 "overridden": {
                     "Description": "",
                     "Type": "string",
