@@ -1,6 +1,6 @@
 # Changelog
 
-## vTBD
+## v3.34.7
 - [BP-1989](https://movai.atlassian.net/browse/BP-1989): Flow validation fails to understand configuration parsing
   - Fix flow parameters in the flow itself raising an error -- they follow the same parsing path as other flow parameters.
   - Fix circular dependency of parameters not raising validator error.
