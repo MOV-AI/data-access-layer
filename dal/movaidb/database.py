@@ -196,6 +196,37 @@ class AioRedisClient(metaclass=Singleton):
         await instance._init_databases()
         return instance
 
+    @staticmethod
+    async def execute_with_timeout(client: aioredis.Redis, command: str, *args) -> Any:
+        """Runs a command, giving up when Redis does not answer in REDIS_SOCKET_TIMEOUT.
+
+        The connection is closed then, so the pool does not give it to the next command. The
+        command may still have run in Redis, its reply is lost.
+
+        Args:
+            client (aioredis.Redis): A client of this class, such as db_local.
+            command (str): The Redis command.
+            args: The arguments of the command.
+
+        Returns:
+            Any: The reply of Redis.
+
+        Raises:
+            asyncio.TimeoutError: If Redis does not answer in time.
+        """
+        pool = client.connection
+        conn = await asyncio.wait_for(pool.acquire(), MovaiDB.REDIS_SOCKET_TIMEOUT)
+        try:
+            return await asyncio.wait_for(
+                conn.execute(command, *args), MovaiDB.REDIS_SOCKET_TIMEOUT
+            )
+        except (asyncio.TimeoutError, asyncio.CancelledError):
+            conn.close()
+            raise
+        finally:
+            if not pool.closed:
+                pool.release(conn)
+
     async def create_redis_pool_with_retry(self, address, retries=3):
         """Create a Redis connection pool with retry logic.
         Args:

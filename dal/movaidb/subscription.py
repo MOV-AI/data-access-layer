@@ -15,10 +15,14 @@ from movai_core_shared.logger import Log
 
 LOGGER = Log.get_logger(__name__)
 
-# seconds between two attempts to subscribe
+# Seconds between two attempts to subscribe, doubling from RETRY_MIN_INTERVAL up to RETRY_INTERVAL.
+RETRY_MIN_INTERVAL = 1.0
 RETRY_INTERVAL = 5.0
 # seconds to wait for Redis while subscribing
 SUBSCRIBE_TIMEOUT = 5.0
+# seconds between two pings on a subscription, and seconds to wait for the reply
+PING_INTERVAL = 30.0
+PING_TIMEOUT = 10.0
 # Failures of a message handler that mean Redis cannot be reached, so the subscription is
 # made again. Any other failure is a problem of that message only.
 CONNECTION_ERRORS = (aioredis.RedisError, ConnectionError, OSError, asyncio.TimeoutError)
@@ -29,6 +33,30 @@ async def _call(function: Callable[..., Any], *args) -> None:
     result = function(*args)
     if inspect.isawaitable(result):
         await result
+
+
+async def close_if_silent(conn: aioredis.RedisConnection) -> None:
+    """
+    Pings a subscription connection, and closes it when Redis does not answer.
+
+    A subscription only listens: when its link silently stops working nothing tells, and it
+    would wait for messages forever. Closing the connection closes its channels, which is
+    how a lost subscription is noticed. Ends when the connection is closed.
+
+    Args:
+        conn: The connection of the subscription.
+
+    """
+    try:
+        while not conn.closed:
+            await asyncio.sleep(PING_INTERVAL)
+            await asyncio.wait_for(conn.execute("PING"), PING_TIMEOUT)
+    except asyncio.TimeoutError:
+        LOGGER.warning("No reply to a ping in %s s, closing the subscription", PING_TIMEOUT)
+        conn.close()
+    except aioredis.RedisError:
+        # the connection was closed meanwhile
+        pass
 
 
 async def keep_subscribed(
@@ -60,8 +88,10 @@ async def keep_subscribed(
 
     """
     failing = False
+    delay = RETRY_MIN_INTERVAL
     while True:
         conn = None
+        ping_task = None
         try:
             # Call the before_subscribe hook if provided
             if before_subscribe is not None:
@@ -72,11 +102,13 @@ async def keep_subscribed(
             (channel,) = await asyncio.wait_for(
                 aioredis.Redis(conn).psubscribe(pattern), SUBSCRIBE_TIMEOUT
             )
+            ping_task = asyncio.ensure_future(close_if_silent(conn))
             # Call the after_subscribe hook if provided
             if after_subscribe is not None:
                 await _call(after_subscribe)
 
             # Re-subscription was successful after a failure
+            delay = RETRY_MIN_INTERVAL
             if failing:
                 LOGGER.info("Subscribed again to %s", pattern)
                 failing = False
@@ -87,7 +119,7 @@ async def keep_subscribed(
                 try:
                     await _call(on_message, message)
                 except CONNECTION_ERRORS:
-                    # Connection lost or subscription failed, will retry after RETRY_INTERVAL
+                    # Connection lost or subscription failed, will retry
                     raise
                 except Exception:  # pylint: disable=broad-except
                     # one failed message must not end the subscription
@@ -99,15 +131,16 @@ async def keep_subscribed(
                 # closed on purpose, when shutting down
                 return
             if not failing:
-                # Connection lost or subscription failed, will retry after RETRY_INTERVAL
-                LOGGER.warning(
-                    "Not subscribed to %s, trying every %s s: %r", pattern, RETRY_INTERVAL, exc
-                )
+                # Connection lost or subscription failed, will retry
+                LOGGER.warning("Not subscribed to %s, trying again: %r", pattern, exc)
                 failing = True
         finally:
+            if ping_task is not None:
+                ping_task.cancel()
             if conn is not None:
                 # a connection that subscribed cannot run other commands, it is dropped
                 conn.close()
                 if not pool.closed:
                     pool.release(conn)
-        await asyncio.sleep(RETRY_INTERVAL)
+        await asyncio.sleep(delay)
+        delay = min(delay * 2, RETRY_INTERVAL)

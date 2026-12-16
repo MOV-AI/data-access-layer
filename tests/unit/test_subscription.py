@@ -1,10 +1,13 @@
 """Tests for the Redis subscription that is made again whenever it is lost."""
 import asyncio
+from contextlib import asynccontextmanager
 from unittest import mock
 
+import aioredis
 import pytest
 
-from dal.movaidb import subscription
+from dal.movaidb import RedisClient, subscription
+from dal.movaidb.database import MovaiDB
 from dal.movaidb.subscription import keep_subscribed
 
 PATTERN = "__keyspace@*__:*Robot:r1,Actions:*"
@@ -74,7 +77,7 @@ def run(pool, on_message, **kwargs):
 
 @pytest.fixture(autouse=True)
 def no_retry_wait():
-    with mock.patch.object(subscription, "RETRY_INTERVAL", 0):
+    with mock.patch.object(subscription, "RETRY_MIN_INTERVAL", 0):
         yield
 
 
@@ -176,3 +179,81 @@ class TestKeepSubscribed:
 
         pool.connections[0].close.assert_called_once_with()
         pool.release.assert_called_once_with(pool.connections[0])
+
+
+@asynccontextmanager
+async def fake_redis(*silent):
+    """A server that answers like Redis, except the commands in `silent`: they get no reply,
+    as on a link that silently stopped working. Gives its address and the commands it got."""
+    commands = []
+
+    async def serve(reader, writer):
+        while True:
+            header = await reader.readline()
+            if not header:
+                break
+            args = []
+            for _ in range(int(header[1:])):
+                size = int((await reader.readline())[1:])
+                args.append((await reader.readexactly(size + 2))[:-2])
+            command = args[0].decode().upper()
+            commands.append(command)
+            if command in silent:
+                continue
+            if command == "PSUBSCRIBE":
+                writer.write(b"*3\r\n$10\r\npsubscribe\r\n$%d\r\n" % len(args[1]))
+                writer.write(args[1] + b"\r\n:1\r\n")
+            elif command == "PING":
+                writer.write(b"*2\r\n$4\r\npong\r\n$0\r\n\r\n")
+            else:
+                writer.write(b"$3\r\none\r\n")
+            await writer.drain()
+        writer.close()
+
+    server = await asyncio.start_server(serve, "127.0.0.1", 0)
+    try:
+        yield server.sockets[0].getsockname(), commands
+    finally:
+        server.close()
+
+
+class TestSilentRedis:
+    """A link that silently stopped working closes nothing: only a missing reply tells."""
+
+    @pytest.mark.parametrize("silent, subscriptions", [(["PING"], 3), ([], 1)])
+    def test_a_silent_subscription_is_made_again(self, silent, subscriptions):
+        async def main():
+            async with fake_redis(*silent) as (address, commands):
+                pool = await aioredis.create_pool(address, minsize=0, maxsize=5)
+                task = asyncio.ensure_future(keep_subscribed(pool, PATTERN, mock.Mock()))
+                for _ in range(200):
+                    await asyncio.sleep(0.01)
+                    if commands.count("PSUBSCRIBE") >= 3 or commands.count("PING") >= 10:
+                        break
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
+                pool.close()
+                await pool.wait_closed()
+                return commands.count("PSUBSCRIBE")
+
+        with mock.patch.object(subscription, "PING_INTERVAL", 0.02), mock.patch.object(
+            subscription, "PING_TIMEOUT", 0.1
+        ):
+            assert run_async(main()) == subscriptions
+
+    def test_a_command_without_a_reply_fails_and_its_connection_is_dropped(self):
+        async def main():
+            async with fake_redis("LPOP") as (address, commands):
+                client = await aioredis.create_redis_pool(address, minsize=0, maxsize=5)
+                with pytest.raises(asyncio.TimeoutError):
+                    await RedisClient.execute_with_timeout(client, "LPOP", "key")
+                # the pool does not give the silent connection to the next command
+                assert client.connection.size == 0
+                assert await RedisClient.execute_with_timeout(client, "GET", "key") == b"one"
+                assert client.connection.freesize == 1
+                assert commands == ["LPOP", "GET"]
+                client.close()
+                await client.wait_closed()
+
+        with mock.patch.object(MovaiDB, "REDIS_SOCKET_TIMEOUT", 0.1):
+            run_async(main())
