@@ -66,6 +66,42 @@
                         }
                     }
                 },
+                "uses_empty_bound_node": {
+                    "NodeLabel": "uses_empty_bound_node",
+                    "Parameter": {
+                        "log_description": {
+                            "Type": "string",
+                            "Value": "Parameter is $(flow uses_empty_bound)"
+                        }
+                    },
+                    "Template": "FlowParamTestNode",
+                    "Visualization": {
+                        "x": {
+                            "Value": 0
+                        },
+                        "y": {
+                            "Value": 0
+                        }
+                    }
+                },
+                "uses_set_bound_node": {
+                    "NodeLabel": "uses_set_bound_node",
+                    "Parameter": {
+                        "log_description": {
+                            "Type": "string",
+                            "Value": "Parameter is $(flow uses_set_bound)"
+                        }
+                    },
+                    "Template": "FlowParamTestNode",
+                    "Visualization": {
+                        "x": {
+                            "Value": 0
+                        },
+                        "y": {
+                            "Value": 0
+                        }
+                    }
+                },
                 "uses_supplied_node": {
                     "NodeLabel": "uses_supplied_node",
                     "Parameter": {
@@ -111,6 +147,11 @@
                     "Type": "string",
                     "Value": "derived from $(flow base)"
                 },
+                "empty_bound": {
+                    "Description": "",
+                    "Type": "string",
+                    "Value": ""
+                },
                 "nested__name": {
                     "Description": "",
                     "Type": "string",
@@ -125,6 +166,21 @@
                     "Description": "",
                     "Type": "string",
                     "Value": "$(flow undefined_anywhere)"
+                },
+                "set_bound": {
+                    "Description": "",
+                    "Type": "string",
+                    "Value": "child set"
+                },
+                "uses_empty_bound": {
+                    "Description": "",
+                    "Type": "string",
+                    "Value": "from $(param empty_bound)"
+                },
+                "uses_set_bound": {
+                    "Description": "",
+                    "Type": "string",
+                    "Value": "from $(param set_bound)"
                 },
                 "uses_supplied": {
                     "Description": "",

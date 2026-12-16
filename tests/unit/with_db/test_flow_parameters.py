@@ -595,6 +595,11 @@ class TestContainerBindingsInSubflowParameters:
             # "alias" reads "derived_base" with $(param ...), which references "base", bound by
             # the container
             ("alias_node", "Parameter is derived from container base"),
+            # "uses_empty_bound" reads "empty_bound" with $(param ...): the container binding
+            # overrides the empty subflow value
+            ("uses_empty_bound_node", "Parameter is from container empty"),
+            # as it overrides a subflow value that is not empty
+            ("uses_set_bound_node", "Parameter is from container set"),
         ],
     )
     def test_subflow_parameter_uses_container_bindings(

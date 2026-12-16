@@ -451,13 +451,11 @@ class ParamParser:
                         default,
                         "Returning unresolved value.",
                     )
-                # Keep the subflow path
-                output = flow.get_param(
-                    param_name,
-                    self.context,
-                    is_subflow=len(node_name.split("__")) > 1,
-                    node_name=node_name,
-                )
+                if len(node_name.split("__")) > 1:
+                    # In a subflow, the parent container binding overrides the subflow value
+                    output = self._eval_flow(param_name, default, flow, node_name)
+                else:
+                    output = flow.get_param(param_name, self.context, node_name=node_name)
             if output is None:
                 output = default
         elif cls_name in ["NodeInst", "Container"]:

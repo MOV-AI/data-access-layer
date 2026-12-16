@@ -12,11 +12,17 @@
                         "derived": {
                             "Value": "explicit override"
                         },
+                        "empty_bound": {
+                            "Value": "container empty"
+                        },
                         "none_bound": {
                             "Value": "None"
                         },
                         "overridden": {
                             "Value": "explicit override"
+                        },
+                        "set_bound": {
+                            "Value": "container set"
                         },
                         "supplied": {
                             "Value": "container supplied"
