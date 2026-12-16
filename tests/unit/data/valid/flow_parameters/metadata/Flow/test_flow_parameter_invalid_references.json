@@ -1,0 +1,385 @@
+{
+    "Flow": {
+        "test_flow_parameter_invalid_references": {
+            "Description": "",
+            "ExposedPorts": {},
+            "Info": "",
+            "Label": "test_flow_parameter_invalid_references",
+            "LastUpdate": {
+                "date": "15/12/2026 at 00:00:00",
+                "user": "movai@internal"
+            },
+            "Layers": {},
+            "Links": {},
+            "NodeInst": {
+                "bool_node": {
+                    "NodeLabel": "bool_node",
+                    "Parameter": {
+                        "log_description": {
+                            "Type": "string",
+                            "Value": "Parameter is $(flow enabled)"
+                        }
+                    },
+                    "Template": "FlowParamTestNode",
+                    "Visualization": {
+                        "x": {
+                            "Value": 0
+                        },
+                        "y": {
+                            "Value": 0
+                        }
+                    }
+                },
+                "config_key_below_empty_node": {
+                    "NodeLabel": "config_key_below_empty_node",
+                    "Parameter": {
+                        "log_description": {
+                            "Type": "string",
+                            "Value": "Parameter is $(config test_flow_parameter_config.configurations.empty.child)"
+                        }
+                    },
+                    "Template": "FlowParamTestNode",
+                    "Visualization": {
+                        "x": {
+                            "Value": 0
+                        },
+                        "y": {
+                            "Value": 0
+                        }
+                    }
+                },
+                "config_key_below_scalar_node": {
+                    "NodeLabel": "config_key_below_scalar_node",
+                    "Parameter": {
+                        "log_description": {
+                            "Type": "string",
+                            "Value": "Parameter is $(config test_flow_parameter_config.configurations.port.number)"
+                        }
+                    },
+                    "Template": "FlowParamTestNode",
+                    "Visualization": {
+                        "x": {
+                            "Value": 0
+                        },
+                        "y": {
+                            "Value": 0
+                        }
+                    }
+                },
+                "config_missing_key_node": {
+                    "NodeLabel": "config_missing_key_node",
+                    "Parameter": {
+                        "log_description": {
+                            "Type": "string",
+                            "Value": "Parameter is $(config test_flow_parameter_config.configurations.missing)"
+                        }
+                    },
+                    "Template": "FlowParamTestNode",
+                    "Visualization": {
+                        "x": {
+                            "Value": 0
+                        },
+                        "y": {
+                            "Value": 0
+                        }
+                    }
+                },
+                "config_missing_parent_node": {
+                    "NodeLabel": "config_missing_parent_node",
+                    "Parameter": {
+                        "log_description": {
+                            "Type": "string",
+                            "Value": "Parameter is $(config test_flow_parameter_config.missing.child)"
+                        }
+                    },
+                    "Template": "FlowParamTestNode",
+                    "Visualization": {
+                        "x": {
+                            "Value": 0
+                        },
+                        "y": {
+                            "Value": 0
+                        }
+                    }
+                },
+                "config_null_value_node": {
+                    "NodeLabel": "config_null_value_node",
+                    "Parameter": {
+                        "log_description": {
+                            "Type": "string",
+                            "Value": "Parameter is $(config test_flow_parameter_config.configurations.empty)"
+                        }
+                    },
+                    "Template": "FlowParamTestNode",
+                    "Visualization": {
+                        "x": {
+                            "Value": 0
+                        },
+                        "y": {
+                            "Value": 0
+                        }
+                    }
+                },
+                "config_without_key_node": {
+                    "NodeLabel": "config_without_key_node",
+                    "Parameter": {
+                        "log_description": {
+                            "Type": "string",
+                            "Value": "Parameter is $(config test_flow_parameter_config)"
+                        }
+                    },
+                    "Template": "FlowParamTestNode",
+                    "Visualization": {
+                        "x": {
+                            "Value": 0
+                        },
+                        "y": {
+                            "Value": 0
+                        }
+                    }
+                },
+                "list_node": {
+                    "NodeLabel": "list_node",
+                    "Parameter": {
+                        "log_description": {
+                            "Type": "string",
+                            "Value": "$(flow names)"
+                        }
+                    },
+                    "Template": "FlowParamTestNode",
+                    "Visualization": {
+                        "x": {
+                            "Value": 0
+                        },
+                        "y": {
+                            "Value": 0
+                        }
+                    }
+                },
+                "number_node": {
+                    "NodeLabel": "number_node",
+                    "Parameter": {
+                        "log_description": {
+                            "Type": "string",
+                            "Value": "Parameter is $(flow number)"
+                        }
+                    },
+                    "Template": "FlowParamTestNode",
+                    "Visualization": {
+                        "x": {
+                            "Value": 0
+                        },
+                        "y": {
+                            "Value": 0
+                        }
+                    }
+                },
+                "param_chain_node": {
+                    "NodeLabel": "param_chain_node",
+                    "Parameter": {
+                        "chain_a": {
+                            "Type": "string",
+                            "Value": "$(param chain_b)"
+                        },
+                        "chain_b": {
+                            "Type": "string",
+                            "Value": "chained"
+                        },
+                        "log_description": {
+                            "Type": "string",
+                            "Value": "Parameter is $(param chain_a) and $(param chain_b)"
+                        }
+                    },
+                    "Template": "FlowParamTestNode",
+                    "Visualization": {
+                        "x": {
+                            "Value": 0
+                        },
+                        "y": {
+                            "Value": 0
+                        }
+                    }
+                },
+                "param_cycle_node": {
+                    "NodeLabel": "param_cycle_node",
+                    "Parameter": {
+                        "cycle_a": {
+                            "Type": "string",
+                            "Value": "$(param log_description)"
+                        },
+                        "log_description": {
+                            "Type": "string",
+                            "Value": "Parameter is $(param cycle_a)"
+                        }
+                    },
+                    "Template": "FlowParamTestNode",
+                    "Visualization": {
+                        "x": {
+                            "Value": 0
+                        },
+                        "y": {
+                            "Value": 0
+                        }
+                    }
+                },
+                "param_doubling_node": {
+                    "NodeLabel": "param_doubling_node",
+                    "Parameter": {
+                        "log_description": {
+                            "Type": "string",
+                            "Value": "$(param log_description) $(param log_description)"
+                        }
+                    },
+                    "Template": "FlowParamTestNode",
+                    "Visualization": {
+                        "x": {
+                            "Value": 0
+                        },
+                        "y": {
+                            "Value": 0
+                        }
+                    }
+                },
+                "param_falsy_node": {
+                    "NodeLabel": "param_falsy_node",
+                    "Parameter": {
+                        "log_description": {
+                            "Type": "string",
+                            "Value": "Parameter is $(param zero) and $(param off)"
+                        },
+                        "off": {
+                            "Type": "string",
+                            "Value": "False"
+                        },
+                        "zero": {
+                            "Type": "string",
+                            "Value": "0"
+                        }
+                    },
+                    "Template": "FlowParamTestNode",
+                    "Visualization": {
+                        "x": {
+                            "Value": 0
+                        },
+                        "y": {
+                            "Value": 0
+                        }
+                    }
+                },
+                "param_self_ref_node": {
+                    "NodeLabel": "param_self_ref_node",
+                    "Parameter": {
+                        "log_description": {
+                            "Type": "string",
+                            "Value": "x $(param log_description)"
+                        }
+                    },
+                    "Template": "FlowParamTestNode",
+                    "Visualization": {
+                        "x": {
+                            "Value": 0
+                        },
+                        "y": {
+                            "Value": 0
+                        }
+                    }
+                },
+                "unhashable_literal_node": {
+                    "NodeLabel": "unhashable_literal_node",
+                    "Parameter": {
+                        "log_description": {
+                            "Type": "string",
+                            "Value": "{[1]: 2}"
+                        }
+                    },
+                    "Template": "FlowParamTestNode",
+                    "Visualization": {
+                        "x": {
+                            "Value": 0
+                        },
+                        "y": {
+                            "Value": 0
+                        }
+                    }
+                },
+                "var_falsy_node": {
+                    "NodeLabel": "var_falsy_node",
+                    "Parameter": {
+                        "log_description": {
+                            "Type": "string",
+                            "Value": "Parameter is $(var robot.flow_param_test_falsy)"
+                        }
+                    },
+                    "Template": "FlowParamTestNode",
+                    "Visualization": {
+                        "x": {
+                            "Value": 0
+                        },
+                        "y": {
+                            "Value": 0
+                        }
+                    }
+                },
+                "var_invalid_scope_node": {
+                    "NodeLabel": "var_invalid_scope_node",
+                    "Parameter": {
+                        "log_description": {
+                            "Type": "string",
+                            "Value": "Parameter is $(var robto.name)"
+                        }
+                    },
+                    "Template": "FlowParamTestNode",
+                    "Visualization": {
+                        "x": {
+                            "Value": 0
+                        },
+                        "y": {
+                            "Value": 0
+                        }
+                    }
+                },
+                "var_without_name_node": {
+                    "NodeLabel": "var_without_name_node",
+                    "Parameter": {
+                        "log_description": {
+                            "Type": "string",
+                            "Value": "Parameter is $(var robot)"
+                        }
+                    },
+                    "Template": "FlowParamTestNode",
+                    "Visualization": {
+                        "x": {
+                            "Value": 0
+                        },
+                        "y": {
+                            "Value": 0
+                        }
+                    }
+                }
+            },
+            "Parameter": {
+                "enabled": {
+                    "Description": "",
+                    "Type": "boolean",
+                    "Value": true
+                },
+                "names": {
+                    "Description": "",
+                    "Type": "array",
+                    "Value": [
+                        "a",
+                        "b"
+                    ]
+                },
+                "number": {
+                    "Description": "",
+                    "Type": "number",
+                    "Value": 5
+                }
+            },
+            "User": "",
+            "Version": "",
+            "VersionDelta": {}
+        }
+    }
+}

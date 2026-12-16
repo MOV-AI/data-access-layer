@@ -1,0 +1,68 @@
+{
+    "Flow": {
+        "test_flow_parameter_container_binding_parent": {
+            "Container": {
+                "child": {
+                    "ContainerFlow": "test_flow_parameter_container_binding_child",
+                    "ContainerLabel": "child",
+                    "Parameter": {
+                        "base": {
+                            "Value": "container base"
+                        },
+                        "derived": {
+                            "Value": "explicit override"
+                        },
+                        "empty_bound": {
+                            "Value": "container empty"
+                        },
+                        "none_bound": {
+                            "Value": "None"
+                        },
+                        "overridden": {
+                            "Value": "explicit override"
+                        },
+                        "set_bound": {
+                            "Value": "container set"
+                        },
+                        "supplied": {
+                            "Value": "container supplied"
+                        }
+                    },
+                    "Visualization": {
+                        "x": {
+                            "Value": 0
+                        },
+                        "y": {
+                            "Value": 0
+                        }
+                    }
+                }
+            },
+            "Description": "",
+            "ExposedPorts": {},
+            "Info": "",
+            "Label": "test_flow_parameter_container_binding_parent",
+            "LastUpdate": {
+                "date": "14/12/2026 at 00:00:00",
+                "user": "movai@internal"
+            },
+            "Layers": {},
+            "Links": {},
+            "Parameter": {
+                "api__version": {
+                    "Description": "",
+                    "Type": "string",
+                    "Value": "$(flow parent_base)"
+                },
+                "parent_base": {
+                    "Description": "",
+                    "Type": "string",
+                    "Value": "parent base"
+                }
+            },
+            "User": "",
+            "Version": "",
+            "VersionDelta": {}
+        }
+    }
+}

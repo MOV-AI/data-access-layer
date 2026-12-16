@@ -19,14 +19,15 @@ class ConfigurationCache(metaclass=Singleton):
         self._map = {}
 
     def yaml_load(self, config_name, yaml_str):
+        """Returns the parsed YAML of a configuration, parsing it again when its text changed."""
         import yaml
 
         with self.__class__._lock:  # Lock for thread safety
-            map_key = config_name
-            if map_key in self._map:
-                return self._map[map_key]
+            cached = self._map.get(config_name)
+            if cached is not None and cached[0] == yaml_str:
+                return cached[1]
             value = yaml.load(yaml_str, Loader=yaml.FullLoader)
-            self._map[map_key] = value
+            self._map[config_name] = (yaml_str, value)
             return value
 
     def clean_config_cache(self):
