@@ -296,6 +296,14 @@ Proprietary and confidential</p>
 <p>Parser for the node instance, container and flow parameters
 Supports configuration. parameters, var, flow and env variables</p>
 <dl class="py method">
+<dt class="sig sig-object py" id="dal.helpers.parsers.ParamParser.container_binding">
+<em class="property"><span class="pre">static</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">container_binding</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">container</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="dal.models.html#dal.models.container.Container" title="dal.models.container.Container"><span class="pre">Container</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">param_name</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">container_name</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">context</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Any</span></span></span><a class="headerlink" href="#dal.helpers.parsers.ParamParser.container_binding" title="Permalink to this definition"></a></dt>
+<dd><p>Returns the value a container binds a parameter of its subflow to, or None when the
+subflow value is kept: the container does not bind it, or binds it to a value that
+resolves to None, such as “None”.</p>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="dal.helpers.parsers.ParamParser.dedupe_validation_disabled_warnings">
 <em class="property"><span class="pre">classmethod</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">dedupe_validation_disabled_warnings</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#dal.helpers.parsers.ParamParser.dedupe_validation_disabled_warnings" title="Permalink to this definition"></a></dt>
 <dd><p>Dedupe validation-disabled warnings during one validation run.</p>
@@ -303,7 +311,7 @@ Supports configuration. parameters, var, flow and env variables</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="dal.helpers.parsers.ParamParser.eval_config">
-<span class="sig-name descname"><span class="pre">eval_config</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">_config</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">__</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#dal.helpers.parsers.ParamParser.eval_config" title="Permalink to this definition"></a></dt>
+<span class="sig-name descname"><span class="pre">eval_config</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">_config</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">expression</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">__</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#dal.helpers.parsers.ParamParser.eval_config" title="Permalink to this definition"></a></dt>
 <dd><dl class="simple">
 <dt>Returns the config expression evaluated</dt><dd><p>$(&lt;contex&gt; &lt;configuration name&gt;.&lt;parameter reference&gt;)
 ex.: $(config name.var1.var2)</p>
@@ -311,7 +319,11 @@ ex.: $(config name.var1.var2)</p>
 </dl>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>_config</strong> (<em>str</em>) – &lt;configuration name&gt;.&lt;parameter reference&gt;</p>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>_config</strong> (<em>str</em>) – &lt;configuration name&gt;.&lt;parameter reference&gt;</p></li>
+<li><p><strong>expression</strong> (<em>str</em>) – the whole reference, returned unresolved when it is malformed
+and validation errors are disabled</p></li>
+</ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p>the expression evaluated</p>
@@ -342,7 +354,7 @@ node_name (str): node instance name (may be in the context of a subflow)</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="dal.helpers.parsers.ParamParser.eval_param">
-<span class="sig-name descname"><span class="pre">eval_param</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">param_name</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">default</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">instance</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="dal.models.html#dal.models.flow.Flow" title="dal.models.flow.Flow"><span class="pre">Flow</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference internal" href="dal.models.html#dal.models.nodeinst.NodeInst" title="dal.models.nodeinst.NodeInst"><span class="pre">NodeInst</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference internal" href="dal.models.html#dal.models.container.Container" title="dal.models.container.Container"><span class="pre">Container</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">node_name</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">any</span></span></span><a class="headerlink" href="#dal.helpers.parsers.ParamParser.eval_param" title="Permalink to this definition"></a></dt>
+<span class="sig-name descname"><span class="pre">eval_param</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">param_name:</span> <span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">default:</span> <span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">instance:</span> <span class="pre">Flow</span> <span class="pre">|</span> <span class="pre">NodeInst</span> <span class="pre">|</span> <span class="pre">Container</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">node_name:</span> <span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">error_cls:</span> <span class="pre">type</span> <span class="pre">=</span> <span class="pre">&lt;class</span> <span class="pre">'dal.exceptions.exceptions.UndefinedParamParameterError'&gt;</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">any</span></span></span><a class="headerlink" href="#dal.helpers.parsers.ParamParser.eval_param" title="Permalink to this definition"></a></dt>
 <dd><dl class="simple">
 <dt>Returns the param expression evaluated or default</dt><dd><p>ex.: $(param name)</p>
 </dd>
@@ -354,6 +366,8 @@ node_name (str): node instance name (may be in the context of a subflow)</p>
 <li><p><strong>default</strong> (<em>str</em>) – default value with parsing</p></li>
 <li><p><strong>instance</strong> (<a class="reference internal" href="dal.models.html#dal.models.nodeinst.NodeInst" title="dal.models.nodeinst.NodeInst"><em>NodeInst</em></a><em> |</em><em>| </em><a class="reference internal" href="dal.models.html#dal.models.container.Container" title="dal.models.container.Container"><em>Container</em></a>) – an instance</p></li>
 <li><p><strong>node_name</strong> (<em>str</em>) – node instance name (may be in the context of a subflow)</p></li>
+<li><p><strong>error_cls</strong> (<em>type</em>) – error raised for a flow parameter that is missing or references
+itself; eval_flow passes UndefinedFlowParameterError for $(flow p)</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -390,12 +404,14 @@ format: $(context reference)</p></li>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="dal.helpers.parsers.ParamParser.eval_var">
-<span class="sig-name descname"><span class="pre">eval_var</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">reference</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">__</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Any</span></span></span><a class="headerlink" href="#dal.helpers.parsers.ParamParser.eval_var" title="Permalink to this definition"></a></dt>
+<span class="sig-name descname"><span class="pre">eval_var</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">reference</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">expression</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">__</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Any</span></span></span><a class="headerlink" href="#dal.helpers.parsers.ParamParser.eval_var" title="Permalink to this definition"></a></dt>
 <dd><dl>
 <dt>Returns the var expression evaluated</dt><dd><p>ex.: $(var robot.name)</p>
 <dl class="simple">
 <dt>Parameters:</dt><dd><dl class="simple">
 <dt>reference (str): reference to</dt><dd><p>a parameter  &lt;fleet or robot&gt;.&lt;parameter reference&gt;</p>
+</dd>
+<dt>expression (str): the whole reference, returned unresolved when it is</dt><dd><p>malformed and validation errors are disabled</p>
 </dd>
 </dl>
 </dd>
