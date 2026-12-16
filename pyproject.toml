@@ -27,7 +27,7 @@ dependencies = [
     "jsonschema==4.23.0",
     "miracle-acl==0.0.4.post1",
     "pyjwt==1.7.1",
-    "python-box==4.0.4",
+    "python-box==7.4.1",
     "redis==3.3.11",
     "yarl>=1.7.2",
     "pyros-genmsg==0.5.8",
