@@ -6,6 +6,14 @@
   - Redis connections and replies have a timeout to prevent indefinite blocking
   - Subscriptions are pinged, so one whose link silently stopped working is made again
 
+## v3.34.7
+- [BP-1989](https://movai.atlassian.net/browse/BP-1989): Flow validation fails to understand configuration parsing
+  - Fix flow parameters in the flow itself raising an error -- they follow the same parsing path as other flow parameters.
+  - Fix circular dependency of parameters not raising validator error.
+  - Fix falsey parsed values being overwritten by defaults.
+  - Fix stale configuration values being used by the parser
+    - Configuration errors now specify which key(s) caused the issue and why (missing, not a valid value, ...)
+
 ## v3.34.6
 - [BP-1988](https://movai.atlassian.net/browse/BP-1988): Node linked to start in both a flow and its subflow is launched twice and one process is never terminated
   - Return each start node of a Flow once, also when it is linked to start by both the flow and its subflow

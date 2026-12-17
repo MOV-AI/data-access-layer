@@ -1,0 +1,196 @@
+{
+    "Flow": {
+        "test_flow_parameter_container_binding_child": {
+            "Description": "",
+            "ExposedPorts": {},
+            "Info": "",
+            "Label": "test_flow_parameter_container_binding_child",
+            "LastUpdate": {
+                "date": "15/12/2026 at 00:00:00",
+                "user": "movai@internal"
+            },
+            "Layers": {},
+            "Links": {},
+            "NodeInst": {
+                "alias_node": {
+                    "NodeLabel": "alias_node",
+                    "Parameter": {
+                        "log_description": {
+                            "Type": "string",
+                            "Value": "Parameter is $(flow alias)"
+                        }
+                    },
+                    "Template": "FlowParamTestNode",
+                    "Visualization": {
+                        "x": {
+                            "Value": 0
+                        },
+                        "y": {
+                            "Value": 0
+                        }
+                    }
+                },
+                "derived_node": {
+                    "NodeLabel": "derived_node",
+                    "Parameter": {
+                        "log_description": {
+                            "Type": "string",
+                            "Value": "Parameter is $(flow derived)"
+                        }
+                    },
+                    "Template": "FlowParamTestNode",
+                    "Visualization": {
+                        "x": {
+                            "Value": 0
+                        },
+                        "y": {
+                            "Value": 0
+                        }
+                    }
+                },
+                "overridden_node": {
+                    "NodeLabel": "overridden_node",
+                    "Parameter": {
+                        "log_description": {
+                            "Type": "string",
+                            "Value": "Parameter is $(flow overridden)"
+                        }
+                    },
+                    "Template": "FlowParamTestNode",
+                    "Visualization": {
+                        "x": {
+                            "Value": 0
+                        },
+                        "y": {
+                            "Value": 0
+                        }
+                    }
+                },
+                "uses_empty_bound_node": {
+                    "NodeLabel": "uses_empty_bound_node",
+                    "Parameter": {
+                        "log_description": {
+                            "Type": "string",
+                            "Value": "Parameter is $(flow uses_empty_bound)"
+                        }
+                    },
+                    "Template": "FlowParamTestNode",
+                    "Visualization": {
+                        "x": {
+                            "Value": 0
+                        },
+                        "y": {
+                            "Value": 0
+                        }
+                    }
+                },
+                "uses_set_bound_node": {
+                    "NodeLabel": "uses_set_bound_node",
+                    "Parameter": {
+                        "log_description": {
+                            "Type": "string",
+                            "Value": "Parameter is $(flow uses_set_bound)"
+                        }
+                    },
+                    "Template": "FlowParamTestNode",
+                    "Visualization": {
+                        "x": {
+                            "Value": 0
+                        },
+                        "y": {
+                            "Value": 0
+                        }
+                    }
+                },
+                "uses_supplied_node": {
+                    "NodeLabel": "uses_supplied_node",
+                    "Parameter": {
+                        "log_description": {
+                            "Type": "string",
+                            "Value": "Parameter is $(flow uses_supplied)"
+                        }
+                    },
+                    "Template": "FlowParamTestNode",
+                    "Visualization": {
+                        "x": {
+                            "Value": 0
+                        },
+                        "y": {
+                            "Value": 0
+                        }
+                    }
+                }
+            },
+            "Parameter": {
+                "alias": {
+                    "Description": "",
+                    "Type": "string",
+                    "Value": "$(param derived_base)"
+                },
+                "base": {
+                    "Description": "",
+                    "Type": "string",
+                    "Value": "child base"
+                },
+                "broken": {
+                    "Description": "",
+                    "Type": "string",
+                    "Value": "$(flow undefined_anywhere)"
+                },
+                "derived": {
+                    "Description": "",
+                    "Type": "string",
+                    "Value": "$(flow supplied)"
+                },
+                "derived_base": {
+                    "Description": "",
+                    "Type": "string",
+                    "Value": "derived from $(flow base)"
+                },
+                "empty_bound": {
+                    "Description": "",
+                    "Type": "string",
+                    "Value": ""
+                },
+                "nested__name": {
+                    "Description": "",
+                    "Type": "string",
+                    "Value": "derived from $(flow base)"
+                },
+                "none_bound": {
+                    "Description": "",
+                    "Type": "string",
+                    "Value": "$(config missing_configuration.key)"
+                },
+                "overridden": {
+                    "Description": "",
+                    "Type": "string",
+                    "Value": "$(flow undefined_anywhere)"
+                },
+                "set_bound": {
+                    "Description": "",
+                    "Type": "string",
+                    "Value": "child set"
+                },
+                "uses_empty_bound": {
+                    "Description": "",
+                    "Type": "string",
+                    "Value": "from $(param empty_bound)"
+                },
+                "uses_set_bound": {
+                    "Description": "",
+                    "Type": "string",
+                    "Value": "from $(param set_bound)"
+                },
+                "uses_supplied": {
+                    "Description": "",
+                    "Type": "string",
+                    "Value": "from $(flow supplied)"
+                }
+            },
+            "User": "",
+            "Version": "",
+            "VersionDelta": {}
+        }
+    }
+}

@@ -1,0 +1,13 @@
+{
+    "Configuration": {
+        "test_flow_parameter_config": {
+            "Label": "test_flow_parameter_config",
+            "LastUpdate": {
+                "date": "14/12/2026 at 00:00:00",
+                "user": "movai@internal"
+            },
+            "Type": "yaml",
+            "User": ""
+        }
+    }
+}

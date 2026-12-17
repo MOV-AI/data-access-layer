@@ -409,7 +409,7 @@ class TestProjectValidator:
                     ),
                     MissingReferencedParameter(
                         json_path="test_missing_referenced_parameters.json",
-                        msg="Flow 'test_missing_referenced_parameters' parameter 'missing_config_parameter' has an undefined config reference in Flow 'test_missing_referenced_parameters'",
+                        msg="Flow 'test_missing_referenced_parameters' parameter 'missing_config_parameter' has an undefined config reference in Flow 'test_missing_referenced_parameters': Configuration missing_parameter does not exist",
                         line_start=52,
                     ),
                 ],
@@ -631,7 +631,7 @@ class TestFlowValidator:
                     ),
                     MissingReferencedParameter(
                         json_path="test_missing_referenced_parameters.json",
-                        msg="Flow 'test_missing_referenced_parameters' parameter 'missing_config_parameter' has an undefined config reference in Flow 'test_missing_referenced_parameters'",
+                        msg="Flow 'test_missing_referenced_parameters' parameter 'missing_config_parameter' has an undefined config reference in Flow 'test_missing_referenced_parameters': Configuration missing_parameter does not exist",
                         line_start=52,
                     ),
                 ],
@@ -657,7 +657,7 @@ class TestFlowValidator:
                 [
                     MissingReferencedParameter(
                         json_path="test_invalid_parameter_subflow.json",
-                        msg="Flow 'test_invalid_parameter_subflow' parameter 'missing_config_parameter' has an undefined config reference in Flow 'test_invalid_parameter_subflow'",
+                        msg="Flow 'test_invalid_parameter_subflow' parameter 'missing_config_parameter' has an undefined config reference in Flow 'test_invalid_parameter_subflow': Configuration missing_parameter does not exist",
                         line_start=19,
                     ),
                 ],

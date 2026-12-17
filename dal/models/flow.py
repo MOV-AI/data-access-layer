@@ -279,9 +279,19 @@ class Flow(Model):
         key: str,
         context: Optional[str] = None,
         is_subflow: bool = False,
+        node_name: str = "",
     ) -> Any:
         """
         Returns a parameter of the flow after parsing it
+
+        Args:
+            key: The key of the parameter to retrieve.
+            context: The context in which to resolve the parameter.
+            is_subflow: Whether the parameter belongs to a subflow.
+            node_name: The name of the node instance for subflow parameters.
+
+        Returns:
+            the value of the specified flow parameter, parsed in the given context.
         """
 
         # get the flow parameter
@@ -293,19 +303,18 @@ class Flow(Model):
             )
             return None
 
-        if is_subflow:
-            # Check if instance is pointing to upper flow
-            # If so, continue to next (upper) flow
-            regex_flow = r"\$\((flow)[^$)]+\)"
-            flow_in_param = re.search(regex_flow, param)
-            if flow_in_param:
-                return param
+        if (
+            is_subflow
+            and isinstance(param, str)
+            and re.search(rf"\$\(flow\s+{re.escape(key)}\)", param)
+        ):
+            return param
 
         # main flow context or own context
         _context = context or self.ref
 
         # parse the parameter in the context of "_context"
-        output = self.parser.parse(key, param, "", self, context=_context)
+        output = self.parser.parse(key, param, node_name, self, context=_context)
 
         return output
 
