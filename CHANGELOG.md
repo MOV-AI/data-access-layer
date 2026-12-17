@@ -1,5 +1,11 @@
 # Changelog
 
+## vTBD
+- [BP-1956](https://movai.atlassian.net/browse/BP-1956): Heartbeat and command listener survive database drops
+  - MovaiDB subscriptions are made again when Redis restarts or their connection drops, and a failing callback no longer ends them
+  - Redis connections and replies have a timeout to prevent indefinite blocking
+  - Subscriptions are pinged, so one whose link silently stopped working is made again
+
 ## v3.34.7
 - [BP-1989](https://movai.atlassian.net/browse/BP-1989): Flow validation fails to understand configuration parsing
   - Fix flow parameters in the flow itself raising an error -- they follow the same parsing path as other flow parameters.
