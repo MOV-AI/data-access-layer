@@ -14,19 +14,28 @@ Attributes:
 import re
 from contextlib import contextmanager
 from contextvars import ContextVar
-from typing import Dict, List, Optional, Set
+from typing import Callable, Dict, List, Optional, Set, Tuple
 import json
 import os
 from functools import cached_property
 from dal import scopes
 from dal.utils.project_metadata import ProjectSource, from_path
-from movai_core_shared.exceptions import DoesNotExist, AlreadyExist, ImportException
+from movai_core_shared.exceptions import (
+    AlreadyExist,
+    DoesNotExist,
+    ExportException,
+    ImportException,
+)
 from .structures import Struct
 from dal.movaidb import MovaiDB
+from dal.movaidb.database import is_exact_key
 from dal.movaidb.db_schema import DBSchema
 from movai_core_shared.logger import Log
 
 LOGGER = Log.get_logger(__name__)
+
+# Called with (scope, name) before a document is exported; raises to refuse the read.
+ReadCheck = Callable[[str, str], None]
 
 SCOPES_TO_VALIDATE: List[str] = ["Translation", "Alert", "Node"]
 
@@ -366,19 +375,66 @@ class Scope(Struct):
         return {}
 
     @classmethod
-    def _export_dependencies(cls, scope):
-        """Collect dependencies associated with an object for export.
+    def _dependencies(cls, scope) -> List[Tuple[str, str]]:
+        """List the documents an object depends on, to export them with it.
 
         This is a default implementation that returns no dependencies.
-        Subclasses can override this method to export scope-specific dependencies.
+        Subclasses can override this method to list scope-specific dependencies.
+
+        Args:
+            scope: Object whose dependencies are listed.
+
+        Returns:
+            list: The (scope, name) of each dependency.
+        """
+        return []
+
+    @classmethod
+    def _export_dependencies(cls, scope, check_read: Optional[ReadCheck] = None):
+        """Export the dependencies of an object (not their own dependencies).
 
         Args:
             scope: Object whose dependencies are being exported.
+            check_read: Passed to export_metadata for each dependency.
 
         Returns:
             dict: A mapping of relative file paths to serialized file contents.
+            list: The dependencies that failed to export.
         """
-        return {}
+        exported = {}
+        failed = []
+        for dependency_scope, dependency_name in dict.fromkeys(cls._dependencies(scope)):
+            files, errors = cls.get_class(dependency_scope).export_metadata(
+                [dependency_name], check_read=check_read
+            )
+            exported.update(files)
+            failed.extend(errors)
+        return exported, failed
+
+    @classmethod
+    def manifest_name(cls, name: str) -> str:
+        """Return the name a manifest uses to import the object (its metadata file)."""
+        return name
+
+    @classmethod
+    def _check_export(cls, name: str, check_read: Optional[ReadCheck] = None) -> None:
+        """Raise if the document cls:name must not be exported."""
+        if not is_exact_key(name):
+            # The database would read the name as a key pattern, matching other documents.
+            raise ExportException(
+                f"Invalid name {cls.__name__}:{name}, it can't contain * ? [ or \\"
+            )
+        if check_read is not None:
+            check_read(cls.__name__, name)
+
+    @staticmethod
+    def _export_failure(scope_name: str, name: str, message: str, exc: Exception) -> dict:
+        return {
+            "scope": scope_name,
+            "name": name,
+            "error": message,
+            "error_type": type(exc).__name__,
+        }
 
     @classmethod
     def clean_data(cls, data):
@@ -419,7 +475,7 @@ class Scope(Struct):
         return json.dumps(data, sort_keys=True, indent=4)
 
     @classmethod
-    def export_metadata(cls, names, recursive=False):
+    def export_metadata(cls, names, recursive=False, check_read: Optional[ReadCheck] = None):
         """Export metadata and associated files for the specified objects.
 
         Instantiates each object, collects its additional files, optionally
@@ -429,6 +485,9 @@ class Scope(Struct):
             names (iterable[str]): Names or paths of the objects to export.
             recursive (bool, optional): Whether to export object dependencies.
                 Defaults to False.
+            check_read (optional): Called with (scope, name) before each object,
+                dependencies included, is read. If it raises, the object is not
+                exported and is reported as failed.
 
         Returns:
             dict: A mapping of relative file paths to serialized file contents.
@@ -452,24 +511,26 @@ class Scope(Struct):
                 continue
 
             try:
+                cls._check_export(name, check_read)
+            except Exception as e:  # pylint: disable=broad-except
+                LOGGER.warning("Not exporting %s:%s - %s", scope_name, name, e)
+                failed.append(cls._export_failure(scope_name, name, str(e), e))
+                continue
+
+            try:
                 obj = cls(name)  # pylint: disable=no-value-for-parameter
             except Exception as e:
                 msg = f"Can't find {scope_name}:{name} - (Exc: {e})"
                 LOGGER.error(msg)
-                failed.append(
-                    {
-                        "scope": scope_name,
-                        "name": name,
-                        "error": msg,
-                        "error_type": type(e).__name__,
-                    }
-                )
+                failed.append(cls._export_failure(scope_name, name, msg, e))
                 continue
 
             exported.update(cls._export_extra_files(obj, name))
 
             if recursive:
-                exported.update(cls._export_dependencies(obj))
+                dependency_files, dependency_failures = cls._export_dependencies(obj, check_read)
+                exported.update(dependency_files)
+                failed.extend(dependency_failures)
 
             data = cls._export_json(obj)
 

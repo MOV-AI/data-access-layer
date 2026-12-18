@@ -71,7 +71,12 @@ class Ports(Scope):
         return ret, errors
 
     @classmethod
-    def export_metadata(cls, names, recursive=False):
+    def manifest_name(cls, name: str) -> str:
+        # Ports are stored per file: "ROS1/ActionClient" is in Ports/ROS1.json.
+        return name.split("/", 1)[0]
+
+    @classmethod
+    def export_metadata(cls, names, recursive=False, check_read=None):
         failed = []
         exported = {}
         scope_name = cls.__name__
@@ -79,22 +84,22 @@ class Ports(Scope):
         for name in names:
             name = from_path(name)
 
-            first_part = name.split("/", 1)[0]
+            first_part = cls.manifest_name(name)
             json_path = os.path.join(scope_name, f"{first_part}.json")
+
+            try:
+                cls._check_export(name, check_read)
+            except Exception as e:  # pylint: disable=broad-except
+                LOGGER.warning("Not exporting %s:%s - %s", scope_name, name, e)
+                failed.append(cls._export_failure(scope_name, name, str(e), e))
+                continue
 
             try:
                 obj = cls(name)  # pylint: disable=no-value-for-parameter
             except Exception as e:
                 msg = f"Can't find {scope_name}:{name} - (Exc: {e})"
                 LOGGER.error(msg)
-                failed.append(
-                    {
-                        "scope": scope_name,
-                        "name": name,
-                        "error": msg,
-                        "error_type": type(e).__name__,
-                    }
-                )
+                failed.append(cls._export_failure(scope_name, name, msg, e))
                 continue
 
             data = json.loads(cls.clean_data(obj.get_dict()))

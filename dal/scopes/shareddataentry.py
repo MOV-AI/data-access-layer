@@ -19,5 +19,5 @@ class SharedDataEntry(Scope):
         )
 
     @classmethod
-    def _export_dependencies(cls, scope):
-        return cls.get_class("SharedDataTemplate").export_metadata([scope.TemplateID])
+    def _dependencies(cls, scope):
+        return [("SharedDataTemplate", scope.TemplateID)] if scope.TemplateID else []
