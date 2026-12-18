@@ -1386,15 +1386,15 @@ class Flow(Scope):
         return ret, errors
 
     @classmethod
-    def _export_dependencies(cls, scope):
-        ret = {}
+    def _dependencies(cls, scope):
+        ret = []
         for node in scope.NodeInst:
             template = scope.NodeInst[node].Template
             if template:
-                ret.update(cls.get_class("Node").export_metadata([template]))
+                ret.append(("Node", template))
         # inner flows
         for container in scope.Container:
             inner_flow = scope.Container[container].ContainerFlow
             if inner_flow:
-                ret.update(cls.get_class("Flow").export_metadata([inner_flow]))
+                ret.append(("Flow", inner_flow))
         return ret

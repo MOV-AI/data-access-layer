@@ -26,13 +26,11 @@ class GraphicScene(Scope):
         return ret, errors
 
     @classmethod
-    def _export_dependencies(cls, scope):
-        ret = {}
-        for package_name in ("maps", "meshes", "point_clouds"):
-            ret.update(cls.get_class("Package").export_metadata([package_name]))
+    def _dependencies(cls, scope):
+        ret = [("Package", package_name) for package_name in ("maps", "meshes", "point_clouds")]
 
         for asset_type in scope.AssetType.values():
             for asset in asset_type.AssetName.values():
                 for key in asset.Annotation:
-                    ret.update(cls.get_class("Annotation").export_metadata([key]))
+                    ret.append(("Annotation", key))
         return ret

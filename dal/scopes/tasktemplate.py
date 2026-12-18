@@ -42,13 +42,13 @@ class TaskTemplate(Scope):
         return ret, errors
 
     @classmethod
-    def _export_dependencies(cls, scope):
-        callback_exporter = cls.get_class("Callback")
-        shared_data_exporter = cls.get_class("SharedDataTemplate")
-
+    def _dependencies(cls, scope):
+        ret = []
         for key in ("ScoringFunction", "GenericScoringFunction", "TaskFilter"):
             name = getattr(scope, key)
-            callback_exporter.export_metadata([name])
+            # Same filter as _import_dependencies: a placeholder is not a callback.
+            if name and not PLACEHOLDER_RE.search(name):
+                ret.append(("Callback", name))
 
-        for name in scope.SharedData:
-            shared_data_exporter.export_metadata([name])
+        ret.extend(("SharedDataTemplate", name) for name in scope.SharedData)
+        return ret
