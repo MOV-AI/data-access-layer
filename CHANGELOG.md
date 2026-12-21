@@ -1,5 +1,9 @@
 # Changelog
 
+## vTBD
+- [BP-1992](https://movai.atlassian.net/browse/BP-1992): Fix slow Fleetboard caused by statistics requests
+  - Run callbacks in a separate worker thread to prevent blocking
+
 ## v3.34.7
 - [BP-1989](https://movai.atlassian.net/browse/BP-1989): Flow validation fails to understand configuration parsing
   - Fix flow parameters in the flow itself raising an error -- they follow the same parsing path as other flow parameters.
