@@ -1,6 +1,6 @@
 # Changelog
 
-## vTBD
+## v3.34.8
 - [BP-1979](https://movai.atlassian.net/browse/BP-1979): Users can change documents without the scope permission
   - Importer and Exporter check user permissions for each document before performing any operation on it.
   - Importer and Exporter refuse document names with `*`, `?`, `[` or `\` (an import of `Scope:x*` deleted the documents matching `x*`).
