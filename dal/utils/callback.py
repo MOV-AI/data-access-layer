@@ -7,11 +7,16 @@
    - Manuel Silva (manuel.silva@mov.ai) - 2020
    - Tiago Paulino (tiago@mov.ai) - 2020
 """
+import asyncio
+import contextvars
+import functools
 import inspect
+import os
 import sys
 import copy
 import time
 import importlib
+from concurrent.futures import ThreadPoolExecutor
 from os import getenv
 from typing import TYPE_CHECKING, Any, Dict
 from asyncio import CancelledError
@@ -356,6 +361,12 @@ class AsyncCallback:
         _update: Real time update of the callback code
     """
 
+    # Runs the synchronous callback code off the event loop, shared by all instances.
+    _executor = ThreadPoolExecutor(
+        max_workers=int(getenv("ASYNC_CALLBACK_WORKERS", min(32, (os.cpu_count() or 1) + 4))),
+        thread_name_prefix="async-callback",
+    )
+
     def __init__(
         self, _cb_name: str, _node_name: str, _port_name: str, _update: bool = False
     ) -> None:
@@ -419,7 +430,14 @@ class AsyncCallback:
                     self.callback.Code.splitlines(True),
                     self.name,
                 )
-            exec(code, globais)
+            # Callback code is synchronous and may block, so run it in a worker
+            # thread to prevent a slow callback from blocking every other request on the loop.
+            loop = asyncio.get_running_loop()
+            ctx = contextvars.copy_context()
+            await loop.run_in_executor(
+                self._executor, functools.partial(ctx.run, exec, code, globais)
+            )
+            # An async start() defined by the callback still runs on the event loop.
             if "start" in globais and inspect.iscoroutinefunction(globais["start"]):
                 globais["response"] = await globais["start"]()
             t_delta = time.perf_counter() - t_init

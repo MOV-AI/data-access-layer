@@ -1,5 +1,9 @@
 # Changelog
 
+## vTBD
+- [BP-1992](https://movai.atlassian.net/browse/BP-1992): Fix slow Fleetboard caused by statistics requests
+  - Run callbacks in a separate worker thread to prevent blocking
+
 ## v3.34.8
 - [BP-1979](https://movai.atlassian.net/browse/BP-1979): Users can change documents without the scope permission
   - Importer and Exporter check user permissions for each document before performing any operation on it.
