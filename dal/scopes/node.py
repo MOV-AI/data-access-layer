@@ -815,22 +815,20 @@ class Node(Scope):
         return ret, errors
 
     @classmethod
-    def _export_dependencies(cls, scope):
-        ret = {}
+    def _dependencies(cls, scope):
+        ret = []
         for ports_inst in scope.PortsInst.values():
             for port in ports_inst.In.values():
                 callback_name = port.Callback
 
                 if callback_name:
-                    ret.update(cls.get_class("Callback").export_metadata([callback_name]))
+                    ret.append(("Callback", callback_name))
 
                 if ports_inst.Template == "MovAI/StateMachine":
                     state_machine_name = port.Parameter["StateMachine"]
 
                     if state_machine_name:
-                        ret.update(
-                            cls.get_class("StateMachine").export_metadata([state_machine_name])
-                        )
+                        ret.append(("StateMachine", state_machine_name))
 
         for param in scope.Parameter.values():
             value = param.Value
@@ -853,6 +851,6 @@ class Node(Scope):
                     print(f"Could not find value for {env_name}")
                     continue
 
-            ret.update(cls.get_class("Configuration").export_metadata([conf_name]))
+            ret.append(("Configuration", conf_name))
 
         return ret
