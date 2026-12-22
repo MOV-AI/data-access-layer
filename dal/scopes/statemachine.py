@@ -118,13 +118,13 @@ class StateMachine(Scope):
         return ret, errors
 
     @classmethod
-    def _export_dependencies(cls, scope):
-        ret = {}
+    def _dependencies(cls, scope):
+        ret = []
 
         for state in scope.State:
             callback_name = scope.State[state].Callback
             if callback_name:
-                ret.update(cls.get_class("Callback").export_metadata([callback_name]))
+                ret.append(("Callback", callback_name))
 
         return ret
 

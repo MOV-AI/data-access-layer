@@ -14,14 +14,15 @@ import re
 import sys
 from pathlib import Path
 import warnings
-from typing import List, Optional
+from typing import Callable, List, Optional
 import xml.etree.ElementTree as ET
 
 from dal.movaidb import MovaiDB
+from dal.movaidb.database import is_exact_key
 from dal.scopes.package import Package
 
-from dal.scopes.scope import Scope
-from dal.utils.project_metadata import ProjectSource, FilesystemProjectSource
+from dal.scopes.scope import ReadCheck, Scope
+from dal.utils.project_metadata import ProjectSource, FilesystemProjectSource, from_path
 from movai_core_shared.envvars import RAISE_METADATA_VALIDATION_ERRORS
 from movai_core_shared.exceptions import ExportException, ImportException, RemoveException
 from movai_core_shared.logger import Log
@@ -157,6 +158,10 @@ class Backup:
         raise NotImplementedError
 
 
+# Called with (scope, name) before a document is written; raises to refuse the write.
+WriteCheck = Callable[[str, str], None]
+
+
 class Importer(Backup):
     """Imports project data to the database."""
 
@@ -173,8 +178,22 @@ class Importer(Backup):
         force: bool = False,
         dry: bool = False,
         clean_old_data: bool = False,
+        check_write: Optional[WriteCheck] = None,
         **kwargs,
     ):
+        """
+        Args:
+            project: Path to the project directory.
+            workspace: Optional workspace name.
+            package_version: Optional package version.
+            source: Project source, defaults to filesystem source.
+            force: If True, skips validation.
+            dry: If True, performs a dry run without writing.
+            clean_old_data: If True, deletes old data before import.
+            check_write: Called with (scope, name) before each document is written,
+                dependencies included. If it raises, the document is not written and is
+                reported in "failed".
+        """
         super().__init__(project, **kwargs)
 
         self.project = project
@@ -187,6 +206,7 @@ class Importer(Backup):
 
         self.validate = not force
         self._delete = clean_old_data
+        self._check_write = check_write
 
         if not self.source.is_dir(""):
             raise ImportException("Project path does not exist")
@@ -274,6 +294,13 @@ class Importer(Backup):
                 if self._is_imported(metadata_scope, name):
                     continue
 
+                try:
+                    self._check_writable(metadata_scope, name)
+                except Exception as exc:  # pylint: disable=broad-except
+                    LOGGER.warning("Not importing %s:%s - %s", metadata_scope, name, exc)
+                    add_failure(metadata_scope, name, exc)
+                    continue
+
                 # Validate metadata before importing.
                 try:
                     scope.validate_format(
@@ -308,6 +335,15 @@ class Importer(Backup):
                     add_failure(metadata_scope, name, exc)
 
         return report
+
+    def _check_writable(self, scope: str, name: str) -> None:
+        """Raise if the document scope:name must not be written."""
+        if not is_exact_key(name):
+            # The database would read the name as a key pattern: the delete in
+            # _import_data would then remove other documents.
+            raise ImportException(f"Invalid name {scope}:{name}, it can't contain * ? [ or \\")
+        if self._check_write is not None:
+            self._check_write(scope, name)
 
     def _is_imported(self, scope, name) -> bool:
         """Wrapper to check if a scope:name pair is already imported."""
@@ -413,6 +449,19 @@ class Importer(Backup):
 
         """
         LOGGER.debug(f"Importing {scope_name}:{name} from {self.source.display_path(path)}")
+        ignored = [f"{scope_name}:{other}" for other in data[scope_name] if other != name]
+        ignored += [scope for scope in data if scope != scope_name]
+        if ignored:
+            LOGGER.warning(
+                "Importing only %s:%s from %s, ignoring: %s",
+                scope_name,
+                name,
+                self.source.display_path(path),
+                ", ".join(ignored),
+            )
+        # Write only the document that was validated (and checked by check_write),
+        # never the other entries of its metadata file.
+        data = {scope_name: {name: data[scope_name][name]}}
         data[scope_name][name]["InstallPath"] = self.source.display_path(path)
 
         # remove unwanted keys
@@ -446,9 +495,24 @@ class Importer(Backup):
 class Exporter(Backup):
     """Exports projects data from the database."""
 
-    def __init__(self, project, *args, write_files=True, **kwargs):
+    def __init__(
+        self,
+        project,
+        *args,
+        write_files=True,
+        check_read: Optional[ReadCheck] = None,
+        **kwargs,
+    ):
+        """
+        Args:
+            check_read: Called with (scope, name) before each object is exported,
+                dependencies included. If it raises, the object is not exported and is
+                reported in "failed" with the exception type and message (for example to
+                refuse objects the user has no permission to read).
+        """
         super().__init__(project, *args, **kwargs)
         self.write_files = write_files
+        self._check_read = check_read
         # override state
         # 0 -> ask
         # 1 -> override all
@@ -541,7 +605,8 @@ class Exporter(Backup):
                     ],
                     "exported": {
                         "relative_path": "data"
-                    }
+                    },
+                    "manifest": ["Node:valid_node"]
                 }
 
             The dictionary contains:
@@ -549,8 +614,12 @@ class Exporter(Backup):
                 their scope, name, exception type, and error message.
                 - exported: A dictionary containing successfully exported
                 objects and their corresponding relative file paths.
+                - manifest: The manifest lines that import exactly the requested
+                objects that were exported, wildcards expanded (dependencies
+                exported with them are not listed), in the order of ``objects``.
         """
-        report = {"exported": {}, "failed": []}
+        report = {"exported": {}, "failed": [], "manifest": []}
+        manifest = {}
 
         for scope_name in Backup.SCOPES:
             if objects and scope_name not in objects:
@@ -563,10 +632,26 @@ class Exporter(Backup):
             if object_names is None or None in object_names:
                 object_names = scope.get_all()
 
-            exported, failed = scope.export_metadata(object_names, self.recursive)
+            exported, failed = scope.export_metadata(
+                object_names, self.recursive, check_read=self._check_read
+            )
 
             report["exported"].update(exported)
             report["failed"].extend(failed)
+
+            failed_names = {entry["name"] for entry in failed if entry["scope"] == scope_name}
+            manifest[scope_name] = [
+                f"{scope_name}:{name}"
+                for name in dict.fromkeys(
+                    scope.manifest_name(name)
+                    for name in map(from_path, object_names)
+                    if name not in failed_names
+                )
+            ]
+
+        # Same scope order as the requested objects (a parsed manifest keeps its line order).
+        for scope_name in objects or Backup.SCOPES:
+            report["manifest"].extend(manifest.get(scope_name, []))
 
         report["exported"] = self.remove_place_holder(report["exported"])
 
